@@ -148,6 +148,7 @@ type TokenRevoker func(context.Context, string, string) error
 // Manager owns the persisted session and the OAuth/link operations.
 type Manager struct {
 	mu                   sync.Mutex
+	opSem                chan struct{}
 	generation           uint64
 	sessionPath          string
 	flow                 Flow
@@ -161,6 +162,7 @@ type Manager struct {
 
 func NewManager(sessionPath string) *Manager {
 	return &Manager{
+		opSem:                make(chan struct{}, 1),
 		sessionPath:          sessionPath,
 		flow:                 Authenticate,
 		fetchLink:            clientapi.FetchSubscriptionLinkWithRefresh,
@@ -208,7 +210,11 @@ func (m *Manager) Login(
 	credentials := &Credentials{Token: token, Origin: origin, Issuer: origin}
 	latestProgress.Phase = "fetching_subscription"
 	reportProgress(progress, latestProgress)
+	before := *token
 	link, err := m.fetchLink(ctx, origin, token)
+	if tokenChanged(before, *token) {
+		_ = m.persistSessionAfterOp(generation, session, token, true)
+	}
 	if err != nil {
 		credentials.LinkError = err
 		return credentials, nil
@@ -235,24 +241,76 @@ func (m *Manager) Session() (*Session, error) {
 	return &session, nil
 }
 
+func (m *Manager) acquireOp(ctx context.Context) (func(), error) {
+	m.mu.Lock()
+	if m.opSem == nil {
+		m.opSem = make(chan struct{}, 1)
+	}
+	sem := m.opSem
+	m.mu.Unlock()
+
+	select {
+	case sem <- struct{}{}:
+		return func() { <-sem }, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func tokenChanged(before, after oauth2.Token) bool {
+	return before.AccessToken != after.AccessToken ||
+		before.RefreshToken != after.RefreshToken ||
+		before.TokenType != after.TokenType ||
+		!before.Expiry.Equal(after.Expiry)
+}
+
+func (m *Manager) persistSessionAfterOp(
+	generation uint64,
+	session *Session,
+	token *oauth2.Token,
+	changed bool,
+) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if generation != m.generation {
+		return context.Canceled
+	}
+	if !changed {
+		return nil
+	}
+	session.AccessToken = token.AccessToken
+	session.RefreshToken = token.RefreshToken
+	session.TokenType = token.TokenType
+	session.Expiry = token.Expiry
+	return SaveSession(m.sessionPath, session)
+}
+
 func (m *Manager) withSessionToken(
 	ctx context.Context,
 	fn func(origin string, token *oauth2.Token) error,
 ) error {
+	release, err := m.acquireOp(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+
 	generation := m.currentGeneration()
 	session, err := m.Session()
 	if err != nil {
 		return err
 	}
 	token := session.Token()
-	if err := fn(session.Origin, token); err != nil {
-		return err
+	before := *token
+	callErr := fn(session.Origin, token)
+	saveErr := m.persistSessionAfterOp(generation, session, token, tokenChanged(before, *token))
+	if errors.Is(saveErr, context.Canceled) {
+		return saveErr
 	}
-	session.AccessToken = token.AccessToken
-	session.RefreshToken = token.RefreshToken
-	session.TokenType = token.TokenType
-	session.Expiry = token.Expiry
-	return m.saveCurrentSession(ctx, generation, session)
+	if callErr != nil {
+		return callErr
+	}
+	return saveErr
 }
 
 // RefreshLink resolves the subscription link again with the saved session and
