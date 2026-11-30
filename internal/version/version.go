@@ -6,7 +6,7 @@ import (
 )
 
 var (
-	Version        = "1.2.1"
+	Version        = "1.2.2"
 	CoreVersion    = "1.19.33"
 	SingBoxVersion = "1.13.21"
 	ClientName     = "xbond"
