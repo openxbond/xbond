@@ -1,2 +1,2 @@
-XBOND_MARKETING_VERSION = 1.2.1
+XBOND_MARKETING_VERSION = 1.2.2
 #include? "XBond.release.local.xcconfig"
