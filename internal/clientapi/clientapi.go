@@ -158,22 +158,41 @@ func fetchWithRefresh(
 	fetch func(context.Context, string) error,
 ) error {
 	conf := NewConfig(origin)
+	prevAccess := token.AccessToken
+	prevRefresh := token.RefreshToken
 	current, err := conf.TokenSource(ctx, token).Token()
 	if err != nil {
 		return err
 	}
+	refreshedEarly := current != token ||
+		current.AccessToken != prevAccess ||
+		(current.RefreshToken != "" && current.RefreshToken != prevRefresh)
+	applyToken(token, current)
+
 	firstErr := fetch(ctx, current.AccessToken)
-	if !errors.Is(firstErr, ErrUnauthorized) {
+	if !errors.Is(firstErr, ErrUnauthorized) || refreshedEarly || token.RefreshToken == "" {
 		return firstErr
 	}
 	// Force a refresh independent of the source's expiry cache.
-	forced := &oauth2.Token{RefreshToken: current.RefreshToken}
+	forced := &oauth2.Token{RefreshToken: token.RefreshToken}
 	refreshed, refreshErr := conf.TokenSource(ctx, forced).Token()
 	if refreshErr != nil {
-		return errors.Join(firstErr, refreshErr)
+		return refreshErr
 	}
-	token.AccessToken = refreshed.AccessToken
-	token.RefreshToken = refreshed.RefreshToken
-	token.Expiry = refreshed.Expiry
+	applyToken(token, refreshed)
 	return fetch(ctx, token.AccessToken)
+}
+
+func applyToken(dst, src *oauth2.Token) {
+	if dst == nil || src == nil || dst == src {
+		return
+	}
+	dst.AccessToken = src.AccessToken
+	dst.Expiry = src.Expiry
+	if src.RefreshToken != "" {
+		dst.RefreshToken = src.RefreshToken
+	}
+	if src.TokenType != "" {
+		dst.TokenType = src.TokenType
+	}
 }

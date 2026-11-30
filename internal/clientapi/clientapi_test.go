@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -447,5 +448,145 @@ func TestMarkNotificationMutations(t *testing.T) {
 	}
 	if !strings.Contains(bodies[0], `"announcementId":"ann-1"`) || !strings.Contains(bodies[1], `"id":"per-1"`) {
 		t.Fatalf("unexpected mutation bodies: %+v", bodies)
+	}
+}
+
+func TestFetchWithRefreshPersistsAutoRefreshedToken(t *testing.T) {
+	currentAccess := "at-1"
+	currentRefresh := "rt-1"
+	step := 1
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/api/auth/oauth2/token"):
+			_ = r.ParseForm()
+			if r.FormValue("grant_type") != "refresh_token" || r.FormValue("refresh_token") != currentRefresh {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant"})
+				return
+			}
+			step++
+			currentAccess = fmt.Sprintf("at-%d", step)
+			currentRefresh = fmt.Sprintf("rt-%d", step)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"access_token":  currentAccess,
+				"refresh_token": currentRefresh,
+				"expires_in":    3600,
+				"token_type":    "Bearer",
+				"scope":         Scope,
+			})
+		case strings.Contains(r.URL.Path, "user.credentials.subscriptionLink"):
+			if r.Header.Get("Authorization") != "Bearer "+currentAccess {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_ = json.NewEncoder(w).Encode([]map[string]any{{
+				"result": map[string]any{
+					"data": map[string]any{
+						"subscriptionToken": "sub-auto",
+						"fallbackDomains":   []string{},
+					},
+				},
+			}})
+		default:
+			if r.Header.Get("Authorization") != "Bearer "+currentAccess {
+				w.WriteHeader(http.StatusUnauthorized)
+				return
+			}
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"result": map[string]any{"data": map[string]any{
+					"email": "user@example.invalid", "name": "User", "emailVerified": true, "language": "en",
+				}}},
+				{"result": map[string]any{"data": map[string]any{"enabled": false, "plan": "free"}}},
+				{"result": map[string]any{"data": map[string]any{"items": []any{}, "personal": []any{}, "unreadCount": 0}}},
+			})
+		}
+	}))
+	defer server.Close()
+
+	token := &oauth2.Token{
+		AccessToken:  "at-1",
+		RefreshToken: "rt-1",
+		Expiry:       time.Now().Add(-time.Minute),
+	}
+	link, err := FetchSubscriptionLinkWithRefresh(context.Background(), server.URL, token)
+	if err != nil {
+		t.Fatalf("first call failed: %v", err)
+	}
+	if link.SubscriptionToken != "sub-auto" {
+		t.Fatalf("unexpected link: %+v", link)
+	}
+	if token.AccessToken != "at-2" || token.RefreshToken != "rt-2" {
+		t.Fatalf("auto-refreshed token not written back: %+v", token)
+	}
+	if !token.Expiry.After(time.Now()) {
+		t.Fatalf("auto-refreshed expiry not propagated: %+v", token.Expiry)
+	}
+
+	// Expire again to verify the second call uses rt-2 (not the revoked rt-1).
+	token.Expiry = time.Now().Add(-time.Minute)
+	overview, err := FetchAccountOverviewWithRefresh(context.Background(), server.URL, token, "en")
+	if err != nil {
+		t.Fatalf("second call failed: %v", err)
+	}
+	if overview.Profile.Email != "user@example.invalid" {
+		t.Fatalf("unexpected overview: %+v", overview)
+	}
+	if token.AccessToken != "at-3" || token.RefreshToken != "rt-3" {
+		t.Fatalf("second rotated token not written back: %+v", token)
+	}
+}
+
+func TestFetchWithRefreshPersistsRotatedTokenOnFetchFailure(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.HasSuffix(r.URL.Path, "/api/auth/oauth2/token") {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"access_token":  "at-2",
+				"refresh_token": "rt-2",
+				"expires_in":    3600,
+				"token_type":    "Bearer",
+				"scope":         Scope,
+			})
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	token := &oauth2.Token{
+		AccessToken:  "at-1",
+		RefreshToken: "rt-1",
+		Expiry:       time.Now().Add(-time.Minute),
+	}
+	if _, err := FetchSubscriptionLinkWithRefresh(context.Background(), server.URL, token); err == nil {
+		t.Fatal("expected error when tRPC returns 500")
+	}
+	if token.AccessToken != "at-2" || token.RefreshToken != "rt-2" {
+		t.Fatalf("rotated token lost on fetch failure: %+v", token)
+	}
+}
+
+func TestFetchWithRefreshTransientRefreshErrorNotUnauthorized(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/api/auth/oauth2/token") {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer server.Close()
+
+	token := &oauth2.Token{
+		AccessToken:  "at-1",
+		RefreshToken: "rt-1",
+		Expiry:       time.Now().Add(time.Hour),
+	}
+	_, err := FetchSubscriptionLinkWithRefresh(context.Background(), server.URL, token)
+	if err == nil {
+		t.Fatal("expected error when refresh fails with 503")
+	}
+	if errors.Is(err, ErrUnauthorized) {
+		t.Fatalf("transient 503 refresh failure must not wrap ErrUnauthorized: %v", err)
 	}
 }

@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -565,5 +567,119 @@ func TestIsSessionExpired(t *testing.T) {
 	}
 	if !IsSessionExpired(errors.New("oauth2: invalid refresh token")) {
 		t.Fatal("invalid refresh token should be expired")
+	}
+	if IsSessionExpired(&oauth2.RetrieveError{
+		Response: &http.Response{StatusCode: http.StatusServiceUnavailable},
+	}) {
+		t.Fatal("transient 503 retrieve error should not be expired")
+	}
+}
+
+func TestConcurrentOverviewSerializesTokenRefresh(t *testing.T) {
+	var refreshCalls atomic.Int32
+	var mu sync.Mutex
+	currentRefresh := "rt-1"
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/api/auth/oauth2/token" {
+			_ = r.ParseForm()
+			mu.Lock()
+			defer mu.Unlock()
+			refreshCalls.Add(1)
+			if r.FormValue("refresh_token") != currentRefresh {
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]string{"error": "invalid_grant"})
+				return
+			}
+			currentRefresh = "rt-2"
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"access_token":  "at-2",
+				"refresh_token": "rt-2",
+				"expires_in":    3600,
+				"token_type":    "Bearer",
+				"scope":         clientapi.Scope,
+			})
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer at-2" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		_ = json.NewEncoder(w).Encode([]map[string]any{
+			{"result": map[string]any{"data": map[string]any{
+				"email": "user@example.invalid", "name": "User", "emailVerified": true, "language": "en",
+			}}},
+			{"result": map[string]any{"data": map[string]any{"enabled": false, "plan": "free"}}},
+			{"result": map[string]any{"data": map[string]any{"items": []any{}, "personal": []any{}, "unreadCount": 0}}},
+		})
+	}))
+	defer server.Close()
+
+	sessionPath := filepath.Join(t.TempDir(), "account.json")
+	if err := SaveSession(sessionPath, &Session{
+		AccessToken:  "at-1",
+		RefreshToken: "rt-1",
+		TokenType:    "Bearer",
+		Expiry:       time.Now().Add(-time.Minute),
+		Origin:       server.URL,
+	}); err != nil {
+		t.Fatalf("save session: %v", err)
+	}
+
+	manager := NewManager(sessionPath)
+	var wg sync.WaitGroup
+	errs := make(chan error, 2)
+	for range 2 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			_, err := manager.Overview(context.Background(), "en")
+			errs <- err
+		}()
+	}
+	wg.Wait()
+	close(errs)
+	for err := range errs {
+		if err != nil {
+			t.Fatalf("concurrent overview failed: %v", err)
+		}
+	}
+	if calls := refreshCalls.Load(); calls != 1 {
+		t.Fatalf("expected 1 refresh call, got %d", calls)
+	}
+	saved, err := manager.Session()
+	if err != nil || saved.RefreshToken != "rt-2" || saved.AccessToken != "at-2" {
+		t.Fatalf("expected persisted rt-2/at-2, got %+v (%v)", saved, err)
+	}
+}
+
+func TestWithSessionTokenPersistsRotatedTokenOnFailureAndCanceledCtx(t *testing.T) {
+	sessionPath := filepath.Join(t.TempDir(), "account.json")
+	if err := SaveSession(sessionPath, &Session{
+		AccessToken:  "at-1",
+		RefreshToken: "rt-1",
+		TokenType:    "Bearer",
+		Origin:       DefaultOrigin,
+	}); err != nil {
+		t.Fatalf("save session: %v", err)
+	}
+	manager := NewManager(sessionPath)
+	ctx, cancel := context.WithCancel(context.Background())
+	manager.fetchOverview = func(_ context.Context, _ string, token *oauth2.Token, _ string) (*clientapi.AccountOverview, error) {
+		token.AccessToken = "at-2"
+		token.RefreshToken = "rt-2"
+		token.Expiry = time.Now().Add(time.Hour)
+		cancel()
+		return nil, context.DeadlineExceeded
+	}
+
+	_, err := manager.Overview(ctx, "en")
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("expected DeadlineExceeded, got %v", err)
+	}
+	saved, loadErr := manager.Session()
+	if loadErr != nil || saved.RefreshToken != "rt-2" || saved.AccessToken != "at-2" {
+		t.Fatalf("rotated token lost when operation failed with canceled ctx: %+v (%v)", saved, loadErr)
 	}
 }
