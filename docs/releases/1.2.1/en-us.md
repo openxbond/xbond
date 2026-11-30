@@ -1,0 +1,3 @@
+- Fixed an issue where auto-refreshed OAuth access and refresh tokens were not persisted locally after expiry, preventing unexpected session expiration roughly an hour after sign-in.
+- Serialized account token refresh operations and persisted rotated refresh tokens even if a subsequent API request fails or times out, preventing concurrent requests from triggering server-side reuse revocation.
+- Prevented transient network or 5xx errors during token refresh from being misclassified as unauthorized sign-out errors.
