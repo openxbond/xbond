@@ -110,6 +110,7 @@ func FetchAccountOverview(
 	headerLang := NormalizeLanguageHeader(lang)
 	client := &trpc.Client{
 		BaseURL: trimOrigin(origin) + "/api/trpc",
+		HTTP:    httpClientFromContext(ctx),
 		Authorize: func(r *http.Request) {
 			r.Header.Set("Authorization", "Bearer "+accessToken)
 			if headerLang != "" {
@@ -211,6 +212,7 @@ func callNotificationMutation(
 ) error {
 	client := &trpc.Client{
 		BaseURL: trimOrigin(origin) + "/api/trpc",
+		HTTP:    httpClientFromContext(ctx),
 		Authorize: func(r *http.Request) {
 			r.Header.Set("Authorization", "Bearer "+accessToken)
 		},
@@ -352,7 +354,7 @@ func RevokeToken(ctx context.Context, origin, token string) error {
 		return err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := httpClientFromContext(ctx).Do(req)
 	if err != nil {
 		return err
 	}

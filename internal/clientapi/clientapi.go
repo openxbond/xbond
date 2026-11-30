@@ -74,6 +74,15 @@ func trimOrigin(origin string) string {
 	return origin
 }
 
+func httpClientFromContext(ctx context.Context) *http.Client {
+	if ctx != nil {
+		if client, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); ok && client != nil {
+			return client
+		}
+	}
+	return http.DefaultClient
+}
+
 // FetchSubscriptionLink resolves the subscription credential and gateway line
 // domains through the same tRPC procedure the dashboard uses
 // (user.credentials.subscriptionLink, batch protocol, Bearer-authenticated).
@@ -83,6 +92,7 @@ func FetchSubscriptionLink(
 ) (*SubscriptionLink, error) {
 	client := &trpc.Client{
 		BaseURL: trimOrigin(origin) + "/api/trpc",
+		HTTP:    httpClientFromContext(ctx),
 		Authorize: func(r *http.Request) {
 			r.Header.Set("Authorization", "Bearer "+accessToken)
 		},

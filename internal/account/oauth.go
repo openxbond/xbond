@@ -229,7 +229,7 @@ func deviceLogin(
 ) (*oauth2.Token, error) {
 	// x/oauth2's device-code request uses the context's HTTP client but
 	// does not attach the context to that request itself.
-	requestCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	requestCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
 	client := *http.DefaultClient
 	if configured, ok := ctx.Value(oauth2.HTTPClient).(*http.Client); ok && configured != nil {
 		client = *configured
