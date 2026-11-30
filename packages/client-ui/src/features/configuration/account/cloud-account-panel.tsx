@@ -923,11 +923,23 @@ export default function AccountPanel() {
             </div>
           </div>
           {account?.status === "error" && (
-            <p className="config-error" role="alert">
-              {account.errorCode === "session_expired"
-                ? c("needsLogin")
-                : t("failed")}
-            </p>
+            <div className="space-y-2" role="alert">
+              <p className="config-error">
+                {account.errorCode === "session_expired"
+                  ? c("needsLogin")
+                  : t("failed")}
+              </p>
+              {account.error && account.errorCode !== "session_expired" && (
+                <details className="text-xs text-muted-foreground">
+                  <summary className="flex min-h-11 cursor-pointer items-center font-medium focus-visible:outline-2 focus-visible:outline-ring">
+                    {t("errorDetails")}
+                  </summary>
+                  <p className="break-words pt-1 leading-relaxed [overflow-wrap:anywhere]">
+                    {account.error}
+                  </p>
+                </details>
+              )}
+            </div>
           )}
           <div className="flex flex-col gap-2.5 border-t border-border/60 pt-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="max-w-sm text-xs leading-5 text-muted-foreground">

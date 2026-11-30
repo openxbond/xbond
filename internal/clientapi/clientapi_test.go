@@ -590,3 +590,57 @@ func TestFetchWithRefreshTransientRefreshErrorNotUnauthorized(t *testing.T) {
 		t.Fatalf("transient 503 refresh failure must not wrap ErrUnauthorized: %v", err)
 	}
 }
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripperFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return f(r)
+}
+
+func TestTRPCAndRevokeHonorContextHTTPClient(t *testing.T) {
+	var customHits int
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.Contains(r.URL.Path, "subscriptionLink"):
+			_ = json.NewEncoder(w).Encode([]map[string]any{{"result": map[string]any{"data": map[string]any{
+				"subscriptionToken": "sub-ctx",
+				"fallbackDomains":   []string{},
+			}}}})
+		case strings.Contains(r.URL.Path, "user.profile.me"):
+			_ = json.NewEncoder(w).Encode([]map[string]any{
+				{"result": map[string]any{"data": map[string]any{
+					"email": "ctx@example.invalid", "name": "Ctx", "emailVerified": true, "language": "en",
+				}}},
+				{"result": map[string]any{"data": map[string]any{"enabled": false, "plan": "free"}}},
+				{"result": map[string]any{"data": map[string]any{"items": []any{}, "personal": []any{}, "unreadCount": 0}}},
+			})
+		default:
+			w.WriteHeader(http.StatusOK)
+		}
+	}))
+	defer server.Close()
+
+	customClient := &http.Client{
+		Transport: roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+			customHits++
+			return http.DefaultTransport.RoundTrip(r)
+		}),
+	}
+	ctx := context.WithValue(context.Background(), oauth2.HTTPClient, customClient)
+
+	link, err := FetchSubscriptionLink(ctx, server.URL, "at-1")
+	if err != nil || link.SubscriptionToken != "sub-ctx" {
+		t.Fatalf("FetchSubscriptionLink failed: %+v (%v)", link, err)
+	}
+	overview, err := FetchAccountOverview(ctx, server.URL, "at-1", "en")
+	if err != nil || overview.Profile.Email != "ctx@example.invalid" {
+		t.Fatalf("FetchAccountOverview failed: %+v (%v)", overview, err)
+	}
+	if err := RevokeToken(ctx, server.URL, "rt-1"); err != nil {
+		t.Fatalf("RevokeToken failed: %v", err)
+	}
+	if customHits != 3 {
+		t.Fatalf("expected custom HTTP client to handle all 3 calls, got %d", customHits)
+	}
+}

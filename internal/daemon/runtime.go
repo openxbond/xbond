@@ -323,6 +323,22 @@ func (c *runtimeController) delegatedActive() bool {
 	return c.delegate != nil && c.delegate.Active()
 }
 
+// LocalProxyURL returns the loopback HTTP proxy URL when a takeover core is
+// running locally or delegated, or "" otherwise.
+func (c *runtimeController) LocalProxyURL() string {
+	c.mu.Lock()
+	connected := c.connectedLocked()
+	c.mu.Unlock()
+	if !connected {
+		return ""
+	}
+	port := c.Preferences().MixedPort
+	if port <= 0 {
+		return ""
+	}
+	return fmt.Sprintf("http://127.0.0.1:%d", port)
+}
+
 type runtimeFile struct {
 	name   string
 	data   []byte

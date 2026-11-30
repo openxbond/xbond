@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -149,6 +150,7 @@ type TokenRevoker func(context.Context, string, string) error
 type Manager struct {
 	mu                   sync.Mutex
 	opSem                chan struct{}
+	httpClient           *http.Client
 	generation           uint64
 	sessionPath          string
 	flow                 Flow
@@ -174,6 +176,27 @@ func NewManager(sessionPath string) *Manager {
 	}
 }
 
+// SetHTTPClient configures the HTTP client attached to OAuth and Cloud API
+// requests via oauth2.HTTPClient when callers do not supply one in ctx.
+func (m *Manager) SetHTTPClient(client *http.Client) {
+	m.mu.Lock()
+	m.httpClient = client
+	m.mu.Unlock()
+}
+
+func (m *Manager) withHTTPClient(ctx context.Context) context.Context {
+	if ctx.Value(oauth2.HTTPClient) != nil {
+		return ctx
+	}
+	m.mu.Lock()
+	client := m.httpClient
+	m.mu.Unlock()
+	if client == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, oauth2.HTTPClient, client)
+}
+
 // Login runs the OAuth flow, saves the session before resolving the
 // subscription link, and reports link failures through Credentials.LinkError
 // so a valid login is not thrown away when the Cloud is temporarily down.
@@ -182,6 +205,7 @@ func (m *Manager) Login(
 	opts LoginOptions,
 	progress func(Progress),
 ) (*Credentials, error) {
+	ctx = m.withHTTPClient(ctx)
 	generation := m.currentGeneration()
 	origin, err := NormalizeOrigin(opts.Origin)
 	if err != nil {
@@ -289,6 +313,7 @@ func (m *Manager) withSessionToken(
 	ctx context.Context,
 	fn func(origin string, token *oauth2.Token) error,
 ) error {
+	ctx = m.withHTTPClient(ctx)
 	release, err := m.acquireOp(ctx)
 	if err != nil {
 		return err
@@ -386,7 +411,7 @@ func (m *Manager) Logout(ctx context.Context) error {
 		return err
 	}
 	if sessionErr == nil && session.RefreshToken != "" {
-		revokeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+		revokeCtx, cancel := context.WithTimeout(m.withHTTPClient(ctx), 5*time.Second)
 		_ = m.revoke(revokeCtx, session.Origin, session.RefreshToken)
 		cancel()
 	}

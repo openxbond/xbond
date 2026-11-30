@@ -178,8 +178,10 @@ func newServer(addr string, webDir string, systemScope bool) (*Server, error) {
 		return nil, err
 	}
 	s.lifecycle, s.cancelLifecycle = context.WithCancel(context.Background())
+	accountMgr := account.NewManager(paths.AccountSessionPath())
+	accountMgr.SetHTTPClient(newCloudHTTPClient(s.runtime.LocalProxyURL))
 	s.account = newAccountController(
-		account.NewManager(paths.AccountSessionPath()),
+		accountMgr,
 		s.bindCredentials,
 		s.runtime.LogoutAccount,
 		s.activeXBondSub,
