@@ -1,6 +1,5 @@
-- First XBond client release across Windows, macOS, Linux, Android, iOS, CLI, web and Docker.
-- Embedded mihomo and sing-box cores run Clash YAML and sing-box JSON configurations as-is.
-- Third-party subscriptions, XBond Cloud account subscriptions, and subscription version history with rollback.
-- System proxy, TUN and port-only takeover modes, with core, takeover and external connectivity reported separately.
-- Built-in diagnostics, log-level switching and five interface languages, with a bundled color emoji font on Windows.
-- Fixed the Android VPN interface lingering after disconnect, and the delayed Windows machine service that broke TUN takeover right after boot.
+- First stable release across desktop, mobile, CLI, Web, and Docker.
+- Built-in mihomo and sing-box cores for running common proxy configs out of the box.
+- Supports XBond Cloud and third-party subscriptions, with version history and rollback.
+- Offers System Proxy, TUN, and Port-Only modes with clear connection status.
+- Includes built-in diagnostics and five UI languages, with fixes for Android disconnect cleanup and Windows startup connection issues.
