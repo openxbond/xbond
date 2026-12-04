@@ -332,7 +332,7 @@ function Proxies() {
             className="text-muted-foreground hover:text-foreground h-8 text-xs cursor-pointer"
             onClick={cycleSort}
           >
-            <ArrowUpDown className="mr-1.5 size-3.5" />
+            <ArrowUpDown className="me-1.5 size-3.5" />
             <span>{sortLabel}</span>
           </Button>
           <Button
@@ -344,7 +344,7 @@ function Proxies() {
               void run(testNames);
             }}
           >
-            <Zap className="mr-1.5 size-3.5" />
+            <Zap className="me-1.5 size-3.5" />
             <span>{t("speedTest")}</span>
           </Button>
         </div>
@@ -449,11 +449,11 @@ export default function ProxyPage() {
             {/* 紧凑搜索框 */}
             <div className="relative flex w-36 min-w-0 items-center sm:w-44 xl:w-52 max-md:flex-1">
               <Search
-                className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground/60"
+                className="pointer-events-none absolute start-2.5 size-3.5 text-muted-foreground/60"
                 aria-hidden="true"
               />
               <input
-                className="h-8 w-full rounded-xl border border-border/80 bg-inset/60 pr-7 pl-8 text-xs text-ellipsis text-foreground placeholder:text-muted-foreground hover:border-brand/40 focus:border-brand focus:bg-card focus:outline-none transition-[border-color,background-color] duration-150 max-md:h-11 max-md:text-base"
+                className="h-8 w-full rounded-xl border border-border/80 bg-inset/60 pe-7 ps-8 text-xs text-ellipsis text-foreground placeholder:text-muted-foreground hover:border-brand/40 focus:border-brand focus:bg-card focus:outline-none transition-[border-color,background-color] duration-150 max-md:h-11 max-md:text-base"
                 value={search}
                 placeholder={t("searchPlaceholder")}
                 onChange={(e) => setSearch(e.target.value)}
@@ -462,7 +462,7 @@ export default function ProxyPage() {
               {search && (
                 <button
                   type="button"
-                  className="absolute right-1.5 top-1/2 flex size-5 max-md:size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-inset hover:text-foreground"
+                  className="absolute end-1.5 top-1/2 flex size-5 max-md:size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-inset hover:text-foreground"
                   onClick={() => setSearch("")}
                   aria-label={tc("clear")}
                 >
@@ -501,7 +501,7 @@ export default function ProxyPage() {
               >
                 <SlidersHorizontal className="size-3.5" aria-hidden="true" />
               </summary>
-              <div className="absolute top-[calc(100%+8px)] right-0 z-30 flex min-w-[280px] animate-in flex-col gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-elevation-flyout backdrop-blur-md fade-in-50 zoom-in-95 duration-150 max-md:min-w-[min(280px,calc(100vw-32px))]">
+              <div className="absolute top-[calc(100%+8px)] end-0 z-30 flex min-w-[280px] animate-in flex-col gap-3 rounded-2xl border border-border/80 bg-card p-4 shadow-elevation-flyout backdrop-blur-md fade-in-50 zoom-in-95 duration-150 max-md:min-w-[min(280px,calc(100vw-32px))]">
                 <label className="flex flex-col gap-1 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">
                     {t("testUrl")}

@@ -20,7 +20,7 @@
   <a href="https://www.xbond.net/en/changelog/">Changelog</a>
 </p>
 
-English | [繁體中文](README.zh-HK.md) | [简体中文](README.zh-CN.md) | [조선어](README.ko.md) | [فارسی](README.fa.md)
+English | [繁體中文](README.zh-HK.md) | [简体中文](README.zh-CN.md) | [한국어](README.ko.md) | [فارسی](README.fa.md) | [Русский](README.ru.md)
 
 XBond takes care of the proxy loop for you: import your connection configs, bring the connection up, pick a routing strategy, and watch what your network is doing. The [mihomo](https://github.com/MetaCubeX/mihomo) and [sing-box](https://github.com/SagerNet/sing-box) cores ship embedded, so Clash YAML and sing-box JSON configs run as-is — and third-party subscriptions work fully without an XBond account.
 
@@ -36,7 +36,7 @@ XBond takes care of the proxy loop for you: import your connection configs, brin
 - **A proper background service**: the daemon registers as a system service (user or machine scope) and starts with your system. An instance lock guarantees a single daemon per data directory, and shutdown is graceful.
 - **Remote management**: add external core controllers from the desktop or web UI and switch control targets — remote proxy instances join the same interface.
 - **Diagnostics built in**: `doctor` checks your environment and permissions; `bugreport` exports a diagnostic bundle with credentials fully redacted.
-- **Updates and languages**: `xbond upgrade` or the desktop in-app updater. The UI ships in 繁體中文, 简体中文, English, 한국어 and فارسی.
+- **Updates and languages**: `xbond upgrade` or the desktop in-app updater. The UI ships in 繁體中文, 简体中文, English, 한국어, فارسی and Русский.
 
 ## Download
 

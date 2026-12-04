@@ -94,6 +94,7 @@ function LogRow({
           </span>
         </div>
         <span
+          dir="ltr"
           className="font-mono text-xs text-foreground line-clamp-2 leading-relaxed break-all select-text"
           title={log.payload}
         >
@@ -107,17 +108,18 @@ function LogRow({
     // sticky 帶實底——橫滾時行首上下文不丟，正文從底下穿過無縫隙漏字。
     <div
       style={style}
+      dir="ltr"
       className="flex w-max! min-w-full select-text items-center border-b border-border font-mono text-xs whitespace-nowrap"
       title={log.payload}
     >
       <span
-        className="sticky left-0 z-10 shrink-0 bg-card pl-4 pr-3 tabular-nums text-muted-foreground"
+        className="sticky start-0 z-10 shrink-0 bg-card ps-4 pe-3 tabular-nums text-muted-foreground"
         style={{ width: wideTimeColumnWidth + 28 }}
       >
         {dayjs(log.time).format("YYYY-MM-DD HH:mm:ss")}
       </span>
       <span
-        className={cn("sticky left-0 z-10 shrink-0 bg-card", tone)}
+        className={cn("sticky start-0 z-10 shrink-0 bg-card", tone)}
         style={{
           width: levelColumnWidth + 16,
           left: wideTimeColumnWidth + 28,
@@ -125,7 +127,7 @@ function LogRow({
       >
         [{log.type.toUpperCase()}]
       </span>
-      <span className="pr-6">{log.payload}</span>
+      <span className="pe-6">{log.payload}</span>
     </div>
   );
 }
@@ -409,13 +411,13 @@ export default function Logs({ embedded = false }: { embedded?: boolean }) {
             {!compact && (
               <div className="table-header flex shrink-0 items-center px-0">
                 <span
-                  className="shrink-0 pl-4 pr-3"
+                  className="shrink-0 ps-4 pe-3"
                   style={{ width: wideTimeColumnWidth + 28 }}
                 >
                   {t("columns.time")}
                 </span>
                 <span
-                  className="shrink-0 pr-4"
+                  className="shrink-0 pe-4"
                   style={{ width: levelColumnWidth + 16 }}
                 >
                   {t("columns.level")}
@@ -466,7 +468,7 @@ export default function Logs({ embedded = false }: { embedded?: boolean }) {
               {!following && (
                 <button
                   type="button"
-                  className="absolute right-4 bottom-4 z-10 inline-flex animate-in cursor-pointer items-center gap-1.5 rounded-full border border-border/80 bg-card/90 py-1.5 pr-3.5 pl-3 text-xs font-medium text-brand-text shadow-elevation-raised backdrop-blur-xs fade-in slide-in-from-bottom-2 duration-200 hover:bg-card"
+                  className="absolute end-4 bottom-4 z-10 inline-flex animate-in cursor-pointer items-center gap-1.5 rounded-full border border-border/80 bg-card/90 py-1.5 pe-3.5 ps-3 text-xs font-medium text-brand-text shadow-elevation-raised backdrop-blur-xs fade-in slide-in-from-bottom-2 duration-200 hover:bg-card"
                   onClick={backToLatest}
                 >
                   <ArrowDownToLine aria-hidden="true" className="size-3.5" />

@@ -456,7 +456,7 @@ export default function ControllerDetail({
                   id="new-controller-name"
                   value={name}
                   disabled={pending}
-                  placeholder="My Remote Core"
+                  placeholder="mihomo-home"
                   onChange={(event) => setName(event.target.value)}
                 />
               </Field>

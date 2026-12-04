@@ -20,7 +20,7 @@
   <a href="https://www.xbond.net/zh/changelog/">更新日志</a>
 </p>
 
-[English](README.md) | [繁體中文](README.zh-HK.md) | 简体中文 | [조선어](README.ko.md) | [فارسی](README.fa.md)
+[English](README.md) | [繁體中文](README.zh-HK.md) | 简体中文 | [한국어](README.ko.md) | [فارسی](README.fa.md) | [Русский](README.ru.md)
 
 XBond 帮你导入连接配置、建立连接、选择代理策略，并查看网络活动。核心内嵌 [mihomo](https://github.com/MetaCubeX/mihomo) 与 [sing-box](https://github.com/SagerNet/sing-box)，Clash YAML 与 sing-box JSON 两类配置都能直接运行；没有 XBond 账号也可以完整使用第三方订阅。
 
@@ -36,7 +36,7 @@ XBond 帮你导入连接配置、建立连接、选择代理策略，并查看�
 - **本机服务**：daemon 可注册为系统服务（用户级或机器级），随系统启动；同一数据目录由实例锁保证单一 daemon，停机走优雅退出。
 - **远程管理**：桌面与 Web 界面可添加外部核心控制器、切换控制目标，把远程代理实例纳入同一套界面管理。
 - **诊断内建**：`doctor` 自检环境与权限；`bugreport` 导出凭据完全脱敏的诊断包。
-- **更新与多语言**：CLI `xbond upgrade` 与桌面应用内建更新入口；界面提供繁體中文、简体中文、English、한국어、فارسی 五种语言。
+- **更新与多语言**：CLI `xbond upgrade` 与桌面应用内建更新入口；界面提供繁體中文、简体中文、English、한국어、فارسی、Русский 六种语言。
 
 ## 下载
 

@@ -34,7 +34,7 @@ var locales = []string{"en", "zh-CN", "zh-HK", "ko", "fa", "ru"}
 var bundle = newBundle()
 
 func newBundle() *i18n.Bundle {
-	b := i18n.NewBundle(language.English)
+	b := i18n.NewBundle(language.TraditionalChinese)
 	b.RegisterUnmarshalFunc("json", json.Unmarshal)
 	for _, tag := range locales {
 		buf, err := localesFS.ReadFile("locales/" + tag + ".json")
@@ -64,7 +64,7 @@ func Normalize(code string) string {
 	if strings.HasPrefix(raw, "ko") {
 		return "ko"
 	}
-	if strings.HasPrefix(raw, "fa") {
+	if strings.HasPrefix(raw, "fa") || strings.HasPrefix(raw, "prs") {
 		return "fa"
 	}
 	if strings.HasPrefix(raw, "ru") {

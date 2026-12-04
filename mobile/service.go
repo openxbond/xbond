@@ -477,18 +477,18 @@ func (s *TunnelService) GetStatusJSON() string {
 		ThreeTier: MobileThreeTier{
 			Core: TierItem{
 				OK:     running,
-				Label:  "核心可達",
-				Detail: "mihomo 行動 VPN 擴展",
+				Label:  "Core",
+				Detail: "mihomo mobile VPN extension",
 			},
 			Takeover: TierItem{
 				OK:     running,
-				Label:  "流量接管",
-				Detail: "系統 TUN 檔案描述符已注入",
+				Label:  "Takeover",
+				Detail: "System TUN file descriptor injected",
 			},
 			Egress: TierItem{
 				OK:     running,
-				Label:  "出口驗證",
-				Detail: "用戶態協議棧已就緒",
+				Label:  "Egress",
+				Detail: "Userspace stack ready",
 			},
 			Ready: running,
 		},

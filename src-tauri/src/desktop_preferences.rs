@@ -1,13 +1,17 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, io};
 
-#[derive(Clone, Copy, Deserialize, Serialize)]
+#[derive(Clone, Deserialize, Serialize)]
 #[serde(default)]
 pub(crate) struct DesktopPreferences {
     pub autostart_initialized: bool,
     pub close_to_tray: bool,
     pub silent_start: bool,
     pub notifications: bool,
+    /// Last interface language the webview pushed to the tray. Used so a
+    /// silent autostart renders the tray in the user's language before the
+    /// webview connects.
+    pub tray_language: Option<String>,
 }
 
 impl Default for DesktopPreferences {
@@ -17,6 +21,7 @@ impl Default for DesktopPreferences {
             close_to_tray: true,
             silent_start: true,
             notifications: true,
+            tray_language: None,
         }
     }
 }
@@ -55,5 +60,18 @@ mod tests {
         .expect("legacy preferences should deserialize");
         assert!(prefs.notifications);
         assert!(!prefs.close_to_tray);
+        assert_eq!(prefs.tray_language, None);
+    }
+
+    #[test]
+    fn tray_language_round_trips_and_defaults_to_none() {
+        let prefs = DesktopPreferences {
+            tray_language: Some("ru".to_string()),
+            ..Default::default()
+        };
+        let json = serde_json::to_string(&prefs).expect("preferences should serialize");
+        let back: DesktopPreferences =
+            serde_json::from_str(&json).expect("preferences should deserialize");
+        assert_eq!(back.tray_language.as_deref(), Some("ru"));
     }
 }

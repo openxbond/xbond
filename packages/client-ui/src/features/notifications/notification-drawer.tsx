@@ -135,7 +135,7 @@ export function NotificationDrawer() {
       <SheetContent
         side="right"
         showCloseButton={false}
-        className="w-full max-w-full gap-0 border-0 p-0 sm:max-w-md sm:border-l"
+        className="w-full max-w-full gap-0 border-0 p-0 sm:max-w-md sm:border-s"
       >
         {selectedAnnouncement ? (
           <DetailView

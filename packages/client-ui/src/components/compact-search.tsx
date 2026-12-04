@@ -27,10 +27,10 @@ export function CompactSearch({
     <div className={cn("relative flex items-center", className)} style={style}>
       <Search
         aria-hidden="true"
-        className="pointer-events-none absolute left-2.5 size-3.5 text-muted-foreground/60"
+        className="pointer-events-none absolute start-2.5 size-3.5 text-muted-foreground/60"
       />
       <input
-        className="h-8 w-full rounded-xl border border-border/80 bg-inset/60 pr-7 pl-8 text-xs text-foreground transition-[border-color,background-color] duration-150 placeholder:text-muted-foreground hover:border-brand/40 focus:border-brand focus:bg-card focus:outline-none max-md:h-11 max-md:text-base"
+        className="h-8 w-full rounded-xl border border-border/80 bg-inset/60 pe-7 ps-8 text-xs text-foreground transition-[border-color,background-color] duration-150 placeholder:text-muted-foreground hover:border-brand/40 focus:border-brand focus:bg-card focus:outline-none max-md:h-11 max-md:text-base"
         value={value}
         placeholder={placeholder}
         aria-label={ariaLabel}
@@ -39,7 +39,7 @@ export function CompactSearch({
       {value && (
         <button
           type="button"
-          className="absolute top-1/2 right-1.5 flex size-5 max-md:size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-inset hover:text-foreground"
+          className="absolute top-1/2 end-1.5 flex size-5 max-md:size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-inset hover:text-foreground"
           onClick={() => onValueChange("")}
           aria-label={clearLabel}
         >

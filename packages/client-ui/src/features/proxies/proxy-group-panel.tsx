@@ -263,7 +263,7 @@ export function Group({
   const mobileToolbar = filterOpen ? (
     <div className="relative flex h-11 items-center overflow-hidden rounded-control border border-brand/60 bg-card shadow-2xs animate-in fade-in-50 duration-150">
       <Search
-        className="pointer-events-none absolute left-3 size-4 text-muted-foreground/70"
+        className="pointer-events-none absolute start-3 size-4 text-muted-foreground/70"
         aria-hidden="true"
       />
       <input
@@ -271,7 +271,7 @@ export function Group({
         type="text"
         inputMode="search"
         enterKeyHint="search"
-        className="h-full w-full min-w-0 bg-transparent pr-11 pl-9 text-body text-foreground outline-none placeholder:text-muted-foreground"
+        className="h-full w-full min-w-0 bg-transparent pe-11 ps-9 text-body text-foreground outline-none placeholder:text-muted-foreground"
         placeholder={t("filterNodes")}
         aria-label={t("filterNodes")}
         value={filter}
@@ -282,7 +282,7 @@ export function Group({
       />
       <button
         type="button"
-        className="absolute top-1/2 right-1 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-inset hover:text-foreground"
+        className="absolute top-1/2 end-1 flex size-9 -translate-y-1/2 cursor-pointer items-center justify-center rounded-lg text-muted-foreground transition-colors duration-150 hover:bg-inset hover:text-foreground"
         onClick={closeFilter}
         aria-label={tc("close")}
       >
@@ -469,7 +469,7 @@ export function Group({
           auto-rows-max：行高跟隨內容；stretch 項目的 auto 行只認 min-height，
           會把詳情行壓成 42px（桌面端詳情被裁切）。 */}
         <ul
-          className="m-0 grid auto-rows-max list-none content-start gap-1.5 xl:gap-2 overflow-y-auto p-1 pr-1.5 grid-cols-1 [min(100%,760px)]:grid-cols-1 2xl:grid-cols-2 md:min-h-0 md:flex-1 [scrollbar-width:thin]"
+          className="m-0 grid auto-rows-max list-none content-start gap-1.5 xl:gap-2 overflow-y-auto p-1 pe-1.5 grid-cols-1 [min(100%,760px)]:grid-cols-1 2xl:grid-cols-2 md:min-h-0 md:flex-1 [scrollbar-width:thin]"
           ref={gridRef}
         >
           {names.map((name) => {

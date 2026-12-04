@@ -6,6 +6,7 @@ import {
   strategyPath,
   workspaceLink,
 } from "@xbond/client/workspace";
+import i18next from "i18next";
 import { useAtom, useSetAtom } from "jotai";
 import { atomWithStorage } from "jotai/utils";
 import {
@@ -692,7 +693,9 @@ export default function Connect() {
       showDot: false,
       label: t("activeConnections"),
       value: Array.isArray(currentSnapshot?.connections)
-        ? currentSnapshot.connections.length.toLocaleString()
+        ? currentSnapshot.connections.length.toLocaleString(
+            i18next.language.replace("_", "-"),
+          )
         : tc("unknown"),
     },
   ];
@@ -1437,7 +1440,7 @@ export default function Connect() {
                       )}
                       <ChevronRight
                         aria-hidden="true"
-                        className="size-3.5 transition-transform group-hover:translate-x-0.5"
+                        className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100"
                       />
                     </span>
                   </div>

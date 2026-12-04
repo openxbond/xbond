@@ -369,7 +369,7 @@ export default function Config() {
         <aside className="bento config-list" aria-label={t("title")}>
           <div className="relative mb-2 flex items-center">
             <Search
-              className="pointer-events-none absolute left-3 size-3.5 text-muted-foreground/60"
+              className="pointer-events-none absolute start-3 size-3.5 text-muted-foreground/60"
               aria-hidden="true"
             />
             <input
@@ -378,12 +378,12 @@ export default function Config() {
               placeholder={t("search")}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
-              className="h-8.5 w-full rounded-xl border border-border/70 bg-inset/60 pl-8.5 pr-8 text-xs max-md:h-11 max-md:text-base text-foreground placeholder:text-muted-foreground transition-[border-color,background-color] duration-150 hover:border-brand/40 focus:border-brand focus:bg-card focus:outline-none"
+              className="h-8.5 w-full rounded-xl border border-border/70 bg-inset/60 ps-8.5 pe-8 text-xs max-md:h-11 max-md:text-base text-foreground placeholder:text-muted-foreground transition-[border-color,background-color] duration-150 hover:border-brand/40 focus:border-brand focus:bg-card focus:outline-none"
             />
             {search && (
               <button
                 type="button"
-                className="absolute right-2 top-1/2 flex size-4.5 max-md:size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-inset hover:text-foreground"
+                className="absolute end-2 top-1/2 flex size-4.5 max-md:size-7 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-inset hover:text-foreground"
                 onClick={() => setSearch("")}
                 aria-label={common("clear")}
               >
@@ -512,7 +512,7 @@ export default function Config() {
           <div className="config-detail" key={selected}>
             <div className="config-back">
               <Button variant="ghost" onClick={() => choose()}>
-                <ArrowLeft className="size-4" />
+                <ArrowLeft className="size-4 rtl:-scale-x-100" />
                 {t("back")}
               </Button>
             </div>

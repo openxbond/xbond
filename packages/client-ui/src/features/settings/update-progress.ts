@@ -34,7 +34,7 @@ export function selectLocalizedReleaseNote(
   language: string,
 ): string | null {
   if (!notesByLocale) return null;
-  const lower = language.trim().toLowerCase();
+  const lower = language.trim().toLowerCase().replaceAll("_", "-");
   let preferred = "en-us";
   if (/^(zh-tw|zh-hk|zh-mo|zh-hant)/.test(lower)) preferred = "zh-hk";
   else if (lower.startsWith("zh")) preferred = "zh-cn";

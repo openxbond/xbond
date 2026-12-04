@@ -93,7 +93,7 @@ function NodePickerRow({
     <div style={style} className="px-0.5 py-0.5">
       <div
         className={cn(
-          "group flex min-h-11 w-full items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-left text-sm text-foreground transition-colors hover:bg-row-hover",
+          "group flex min-h-11 w-full items-center gap-2 rounded-lg border border-transparent px-2.5 py-1.5 text-start text-sm text-foreground transition-colors hover:bg-row-hover",
           selected &&
             "bg-inset font-medium text-brand-text ring-1 ring-brand/30",
           pinned && !selected && "bg-inset/40",
@@ -101,7 +101,7 @@ function NodePickerRow({
       >
         <button
           type="button"
-          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left text-inherit font-[inherit] disabled:cursor-not-allowed disabled:opacity-55"
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-start text-inherit font-[inherit] disabled:cursor-not-allowed disabled:opacity-55"
           disabled={pickerGroup.type !== "Selector" || pendingNode !== null}
           onClick={() => pick(name)}
         >
@@ -524,7 +524,7 @@ export function NodePicker({
               className="shrink-0 rounded-lg bg-inset p-2 text-label text-muted-foreground truncate"
               title={chain.join(" → ")}
             >
-              <span className="mr-1 font-semibold text-foreground">
+              <span className="me-1 font-semibold text-foreground">
                 {t("routingChain")}:
               </span>
               {chain.join(" → ")}

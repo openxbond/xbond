@@ -66,6 +66,8 @@ internal class AppUpdates(private val activity: Activity) {
         check(manual = false)
     }
 
+    private fun l10n(): Context = AppLocale.localizedContext(activity)
+
     fun check(manual: Boolean) {
         if (BuildConfig.RELEASE_PUBLIC_KEY.isEmpty()) {
             if (manual) message(R.string.update_development)
@@ -82,11 +84,12 @@ internal class AppUpdates(private val activity: Activity) {
                 if (manual) message(R.string.update_current)
                 return@work
             }
+            val ctx = l10n()
             AlertDialog.Builder(activity)
-                .setTitle(activity.getString(R.string.update_available, update.version))
-                .setMessage(update.notes.take(4000).ifBlank { activity.getString(R.string.update_confirm) })
+                .setTitle(ctx.getString(R.string.update_available, update.version))
+                .setMessage(update.notes.take(4000).ifBlank { ctx.getString(R.string.update_confirm) })
                 .setNegativeButton(android.R.string.cancel, null)
-                .setPositiveButton(R.string.update_download) { _, _ -> download(update) }
+                .setPositiveButton(ctx.getString(R.string.update_download)) { _, _ -> download(update) }
                 .show()
         })
     }
@@ -125,8 +128,9 @@ internal class AppUpdates(private val activity: Activity) {
             isIndeterminate = true
             max = 100
         }
+        val ctx = l10n()
         val status = TextView(activity).apply {
-            text = activity.getString(R.string.update_downloading)
+            text = ctx.getString(R.string.update_downloading)
             setPadding(0, gap, 0, 0)
         }
         val container = LinearLayout(activity).apply {
@@ -136,7 +140,7 @@ internal class AppUpdates(private val activity: Activity) {
             addView(status)
         }
         val dialog = AlertDialog.Builder(activity)
-            .setTitle(activity.getString(R.string.update_available, update.version))
+            .setTitle(ctx.getString(R.string.update_available, update.version))
             .setView(container)
             .setCancelable(false)
             .setNegativeButton(android.R.string.cancel) { _, _ -> cancelDownload() }
@@ -303,7 +307,9 @@ internal class AppUpdates(private val activity: Activity) {
     }
 
     private fun preferredNoteLocale(): String {
-        val locale = activity.resources.configuration.locales[0] ?: Locale.getDefault()
+        val locale = AppLocale.resolveLocale(AppLocale.savedCode(activity))
+            ?: activity.resources.configuration.locales[0]
+            ?: Locale.getDefault()
         val lang = locale.language.lowercase(Locale.US)
         val country = locale.country.uppercase(Locale.US)
         val script = locale.script.lowercase(Locale.US)

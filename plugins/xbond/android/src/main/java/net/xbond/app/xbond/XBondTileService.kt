@@ -164,17 +164,18 @@ class XBondTileService : TileService() {
     private fun updateTileState() {
         val tile = qsTile ?: return
         val running = isTunnelRunning()
+        val l10n = AppLocale.localizedContext(this)
         Log.i(TAG, "tile -> ${if (running) "connected" else "disconnected"}")
         tile.state = if (running) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
         tile.icon = android.graphics.drawable.Icon.createWithResource(this, R.drawable.ic_qs_xbond)
         tile.label = runCatching {
             packageManager.getApplicationLabel(applicationInfo).toString()
         }.getOrDefault("XBond")
-        tile.contentDescription = getString(
+        tile.contentDescription = l10n.getString(
             if (running) R.string.tile_connected else R.string.tile_disconnected,
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = getString(
+            tile.subtitle = l10n.getString(
                 if (running) R.string.tile_connected else R.string.tile_disconnected,
             )
         }

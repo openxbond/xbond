@@ -27,9 +27,9 @@ impl ShellState {
         autostart: bool,
     ) -> Self {
         Self {
+            start_hidden: autostart && preferences.silent_start && tray_available,
             preferences: Mutex::new(preferences),
             tray_available,
-            start_hidden: autostart && preferences.silent_start && tray_available,
             startup_handled: AtomicBool::new(false),
             pending_import: Mutex::new(None),
         }
@@ -44,7 +44,7 @@ impl ShellState {
         update: impl FnOnce(&mut DesktopPreferences),
     ) -> Result<(), String> {
         let mut preferences = self.preferences();
-        let mut next = *preferences;
+        let mut next = preferences.clone();
         update(&mut next);
         next.save()?;
         *preferences = next;
@@ -156,6 +156,13 @@ pub fn open_notification_settings(app: AppHandle) -> Result<(), String> {
 #[tauri::command]
 pub fn set_tray_language(app: AppHandle, lang: String) {
     crate::tray::update_language(&app, &lang);
+    if let Some(state) = app.try_state::<ShellState>() {
+        // Persist so a silent autostart paints the tray in the saved language
+        // before the webview runs; a failed write only costs that head start.
+        let _ = state.update_preferences(|preferences| {
+            preferences.tray_language = Some(lang.clone());
+        });
+    }
 }
 
 /// Startup finished: the frontend reports it once the daemon connection has

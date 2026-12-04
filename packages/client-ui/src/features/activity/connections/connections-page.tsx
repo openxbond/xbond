@@ -79,15 +79,15 @@ const Columns = {
 // Numbers read right-aligned; short enums stay centered; everything else
 // (hosts, chains, rules, paths, timestamps) reads left-aligned.
 const columnAlignments: Partial<
-  Record<string, "text-left" | "text-center" | "text-right">
+  Record<string, "text-start" | "text-center" | "text-end">
 > = {
   [Columns.Network]: "text-center",
   [Columns.Type]: "text-center",
   [Columns.Speed]: "text-center",
-  [Columns.Upload]: "text-right",
-  [Columns.Download]: "text-right",
+  [Columns.Upload]: "text-end",
+  [Columns.Download]: "text-end",
 };
-const alignClass = (id: string) => columnAlignments[id] ?? "text-left";
+const alignClass = (id: string) => columnAlignments[id] ?? "text-start";
 
 // Inset hairline marking the sticky host column once the table scrolls under it.
 const stickyShadow =
@@ -150,7 +150,10 @@ function ConnectionCard({
         )}
       >
         <div className="flex items-center justify-between gap-2">
-          <span className="min-w-0 flex-1 truncate font-mono text-label text-foreground">
+          <span
+            dir="ltr"
+            className="min-w-0 flex-1 truncate font-mono text-label text-foreground"
+          >
             {row.host}
           </span>
           <span className="inline-flex shrink-0 items-center gap-0.5 text-caption tabular-nums text-muted-foreground">
@@ -531,7 +534,7 @@ export default function Connections({ mobile = false }: { mobile?: boolean }) {
         className={cn(
           "table-header relative inline-block h-8 min-w-0 shrink-0 overflow-hidden px-3.5 text-ellipsis whitespace-nowrap leading-8",
           alignClass(id),
-          isHost && "sticky left-[-0.1px] z-10",
+          isHost && "sticky start-[-0.1px] z-10",
           scrolled && isHost && stickyShadow,
         )}
         style={{
@@ -558,7 +561,7 @@ export default function Connections({ mobile = false }: { mobile?: boolean }) {
             onMouseDown={header.getResizeHandler()}
             onTouchStart={header.getResizeHandler()}
             className={cn(
-              "absolute inset-y-2 -right-2.5 z-10 w-5 cursor-col-resize text-sm font-light opacity-0 touch-none transition-opacity duration-200",
+              "absolute inset-y-2 -end-2.5 z-10 w-5 cursor-col-resize text-sm font-light opacity-0 touch-none transition-opacity duration-200",
               "before:absolute before:left-2.5 before:h-full before:w-0.5 before:-translate-x-px before:bg-[color-mix(in_srgb,var(--foreground)_30%,transparent)] before:content-['']",
               "group-hover:opacity-100",
               column.getIsResizing() && "cursor-col-resize opacity-100",
@@ -611,7 +614,7 @@ export default function Connections({ mobile = false }: { mobile?: boolean }) {
               className={cn(
                 "h-9.25 shrink-0 overflow-hidden px-3.5 text-body leading-9 text-ellipsis whitespace-nowrap border-b border-border text-foreground transition-colors duration-150 group-hover:bg-row-hover",
                 alignClass(cell.column.id),
-                isHost && "sticky left-0 z-10 bg-card",
+                isHost && "sticky start-0 z-10 bg-card",
                 scrolled && isHost && stickyShadow,
                 row.original?.completed && "bg-inset text-muted-foreground",
                 selected && !row.original?.completed && "bg-inset",
@@ -993,7 +996,7 @@ export default function Connections({ mobile = false }: { mobile?: boolean }) {
               : "w-[450px] max-w-full sm:max-w-[450px]",
           )}
         >
-          <div className="flex h-9 items-center justify-between border-b border-border/60 pr-3 pl-4">
+          <div className="flex h-9 items-center justify-between border-b border-border/60 pe-3 ps-4">
             <SheetTitle className="text-label font-semibold">
               {t("info.title")}
             </SheetTitle>
@@ -1010,7 +1013,7 @@ export default function Connections({ mobile = false }: { mobile?: boolean }) {
             className="mt-1 px-5"
             connection={drawerState.connection}
           />
-          <div className="mt-2 flex justify-end pr-5 pb-4">
+          <div className="mt-2 flex justify-end pe-5 pb-4">
             <Button
               variant="destructive"
               disabled={pending || drawerState.connection.completed}

@@ -120,7 +120,7 @@ export function DisconnectedState({
           : tconn("daemonOfflineDesc"));
       defaultAction = (
         <Button disabled={retrying} onClick={() => void handleRetry()}>
-          {retrying ? <Spinner className="mr-1.5 size-4" /> : null}
+          {retrying ? <Spinner className="me-1.5 size-4" /> : null}
           {tc("retry")}
         </Button>
       );
@@ -129,7 +129,7 @@ export function DisconnectedState({
       defaultDescription = description ?? tconn("noConfigDescription");
       defaultAction = (
         <Button onClick={() => navigate("/config")}>
-          <Plus className="mr-1.5 size-4" />
+          <Plus className="me-1.5 size-4" />
           {tconn("importConfig")}
         </Button>
       );
@@ -144,15 +144,15 @@ export function DisconnectedState({
             onClick={() => void handleConnect()}
           >
             {connecting ? (
-              <Spinner className="mr-1.5 size-4" />
+              <Spinner className="me-1.5 size-4" />
             ) : (
-              <Power className="mr-1.5 size-4" />
+              <Power className="me-1.5 size-4" />
             )}
             {connecting ? tc("loading") : tconn("connect")}
           </Button>
           <Button variant="outline" onClick={() => navigate("/")}>
             {tconn("goHome")}
-            <ArrowRight className="ml-1.5 size-4" />
+            <ArrowRight className="ms-1.5 size-4 rtl:-scale-x-100" />
           </Button>
         </div>
       );
@@ -164,7 +164,7 @@ export function DisconnectedState({
       <div className="flex flex-wrap items-center justify-center gap-2.5">
         <Button onClick={() => navigate("/")}>
           {tconn("goHome")}
-          <ArrowRight className="ml-1.5 size-4" />
+          <ArrowRight className="ms-1.5 size-4 rtl:-scale-x-100" />
         </Button>
         <Button
           variant="outline"
@@ -176,7 +176,7 @@ export function DisconnectedState({
             )
           }
         >
-          <Settings2 className="mr-1.5 size-4" />
+          <Settings2 className="me-1.5 size-4" />
           {tconn("manageController")}
         </Button>
       </div>

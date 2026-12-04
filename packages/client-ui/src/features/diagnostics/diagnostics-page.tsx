@@ -1,4 +1,5 @@
 import type { DNSResult } from "@xbond/client/request";
+import i18next from "i18next";
 import { Globe, MonitorPlay, Server, Stethoscope } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -548,7 +549,7 @@ export default function Diagnostics() {
             </div>
             {dnsResult.dns.Answer?.length ? (
               <div className="mt-4 overflow-x-auto rounded-sm border border-border">
-                <table className="w-full border-collapse text-left text-body [&_td]:border-b [&_td]:border-border [&_td]:px-3.5 [&_td]:py-2.5 [&_th]:border-b [&_th]:border-border [&_th]:bg-inset [&_th]:px-3.5 [&_th]:py-2.5 [&_th]:font-semibold [&_th]:text-muted-foreground [&_tr:last-child_td]:border-b-0">
+                <table className="w-full border-collapse text-start text-body [&_td]:border-b [&_td]:border-border [&_td]:px-3.5 [&_td]:py-2.5 [&_th]:border-b [&_th]:border-border [&_th]:bg-inset [&_th]:px-3.5 [&_th]:py-2.5 [&_th]:font-semibold [&_th]:text-muted-foreground [&_tr:last-child_td]:border-b-0">
                   <thead>
                     <tr>
                       <th>{t("domain")}</th>
@@ -698,7 +699,7 @@ export default function Diagnostics() {
                   </li>
                   <li className="flex justify-between gap-2 text-muted-foreground">
                     <span>{t("doctor.chain")}</span>
-                    <strong className="text-right font-medium text-foreground [overflow-wrap:anywhere]">
+                    <strong className="text-end font-medium text-foreground [overflow-wrap:anywhere]">
                       {doctorReport.threeTier.strategyChain?.join(" → ") || "—"}
                     </strong>
                   </li>
@@ -850,7 +851,9 @@ export default function Diagnostics() {
                   <li className="flex justify-between gap-2 text-muted-foreground">
                     <span>{t("doctor.checkedAt")}</span>
                     <strong className="text-xs font-medium text-foreground [overflow-wrap:anywhere]">
-                      {new Date(doctorReport.timestamp).toLocaleTimeString()}
+                      {new Date(doctorReport.timestamp).toLocaleTimeString(
+                        i18next.language.replace("_", "-"),
+                      )}
                     </strong>
                   </li>
                 </ul>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_check">بررسی به‌روزرسانی</string>
+    <string name="update_checking">در حال بررسی به‌روزرسانی…</string>
+    <string name="update_development">این نسخهٔ توسعه فقط از به‌روزرسانی دستی پشتیبانی می‌کند.</string>
+    <string name="update_current">XBond به‌روز است.</string>
+    <string name="update_available">نسخهٔ %1$s از XBond در دسترس است</string>
+    <string name="update_confirm">به‌روزرسانی دانلود و نصب‌کنندهٔ Android باز شود؟</string>
+    <string name="update_download">دانلود به‌روزرسانی</string>
+    <string name="update_downloading">در حال دانلود به‌روزرسانی…</string>
+    <string name="update_failed">بررسی یا نصب به‌روزرسانی ناموفق بود. دوباره تلاش کنید.</string>
+    <string name="update_permission_denied">برای تکمیل به‌روزرسانی، اجازهٔ نصب برنامه را به XBond بدهید.</string>
+</resources>

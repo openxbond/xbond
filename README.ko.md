@@ -20,7 +20,7 @@
   <a href="https://www.xbond.net/ko/changelog/">변경 로그</a>
 </p>
 
-[English](README.md) | [繁體中文](README.zh-HK.md) | [简体中文](README.zh-CN.md) | 조선어 | [فارسی](README.fa.md)
+[English](README.md) | [繁體中文](README.zh-HK.md) | [简体中文](README.zh-CN.md) | 한국어 | [فارسی](README.fa.md) | [Русский](README.ru.md)
 
 XBond는 프록시에 필요한 전 과정을 한 번에 처리합니다. 연결 설정을 가져오고, 연결을 켜고, 라우팅 전략을 고르고, 네트워크에서 벌어지는 일을 지켜볼 수 있습니다. [mihomo](https://github.com/MetaCubeX/mihomo)와 [sing-box](https://github.com/SagerNet/sing-box) 코어가 내장되어 있어 Clash YAML과 sing-box JSON 설정을 그대로 실행할 수 있고, XBond 계정이 없어도 서드파티 구독은 모든 기능을 제한 없이 쓸 수 있습니다.
 
@@ -36,7 +36,7 @@ XBond는 프록시에 필요한 전 과정을 한 번에 처리합니다. 연결
 - **제대로 된 백그라운드 서비스**: 데몬을 시스템 서비스(사용자 또는 머신 범위)로 등록해 시스템과 함께 시작할 수 있습니다. 인스턴스 락이 데이터 디렉터리별 단일 데몬을 보장하고, 종료는 안전하게 이루어집니다.
 - **원격 관리**: 데스크톱·웹 UI에서 외부 코어 컨트롤러를 추가하고 제어 대상을 전환할 수 있어, 원격 프록시 인스턴스도 같은 화면에서 관리됩니다.
 - **진단 기능 내장**: `doctor`는 환경과 권한을 점검하고, `bugreport`는 자격 증명을 완전히 지운 진단 번들을 만들어 줍니다.
-- **업데이트와 다국어**: CLI는 `xbond upgrade`, 데스크톱은 앱 내 업데이터를 제공합니다. UI는 번체 중국어·간체 중국어·English·한국어·فارسی를 지원합니다.
+- **업데이트와 다국어**: CLI는 `xbond upgrade`, 데스크톱은 앱 내 업데이터를 제공합니다. UI는 번체 중국어·간체 중국어·English·한국어·فارسی·Русский를 지원합니다.
 
 ## 다운로드
 

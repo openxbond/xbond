@@ -253,12 +253,15 @@ export function ExternalControllerOnboarding({
               >
                 {pending ? (
                   <>
-                    <Spinner className="mr-2 size-4" />
+                    <Spinner className="me-2 size-4" />
                     <span>{s("external.connecting")}</span>
                   </>
                 ) : (
                   <>
-                    <ArrowRight aria-hidden="true" className="mr-2 size-4" />
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="me-2 size-4 rtl:-scale-x-100"
+                    />
                     <span>{t("connectAndSave")}</span>
                   </>
                 )}
@@ -309,7 +312,7 @@ export function ExternalControllerOnboarding({
           <div className="bento rounded-card p-4 text-caption leading-5 text-muted-foreground">
             <button
               type="button"
-              className="flex min-h-11 w-full cursor-pointer items-center justify-between py-1 text-left text-caption font-medium text-foreground"
+              className="flex min-h-11 w-full cursor-pointer items-center justify-between py-1 text-start text-caption font-medium text-foreground"
               aria-expanded={showHelp}
               onClick={() => setShowHelp(!showHelp)}
             >

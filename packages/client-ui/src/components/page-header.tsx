@@ -1,3 +1,4 @@
+import i18next from "i18next";
 import { ArrowLeft } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useInRouterContext, useLocation, useNavigate } from "react-router-dom";
@@ -89,5 +90,11 @@ export function Header(props: HeaderProps) {
   if (useInRouterContext()) {
     return <RouterHeader {...props} />;
   }
-  return <BaseHeader {...props} isSecondary={false} backLabel="Back" />;
+  return (
+    <BaseHeader
+      {...props}
+      isSecondary={false}
+      backLabel={i18next.t("back", { ns: "configuration" })}
+    />
+  );
 }
