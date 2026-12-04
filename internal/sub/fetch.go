@@ -129,6 +129,10 @@ func BuildXBondURL(origin, token, protocol, lang string) string {
 	return fmt.Sprintf("%s/api/subscription/config?%s", origin, q.Encode())
 }
 
+func subscriptionUserAgent() string {
+	return fmt.Sprintf("xbond/%s Clash.Meta/%s mihomo/%s", version.Version, version.CoreVersion, version.CoreVersion)
+}
+
 func ProbeGatewayHealth(ctx context.Context, origin, proxyURL string) (bool, error) {
 	origin = strings.TrimSuffix(origin, "/")
 	nonceBytes := make([]byte, 16)
@@ -144,7 +148,7 @@ func ProbeGatewayHealth(ctx context.Context, origin, proxyURL string) (bool, err
 	}
 
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", fmt.Sprintf("xbond/%s mihomo/%s", version.Version, version.CoreVersion))
+	req.Header.Set("User-Agent", subscriptionUserAgent())
 
 	resp, err := client.Do(req)
 	if err != nil {
@@ -184,7 +188,7 @@ func FetchSubscription(ctx context.Context, fetchURL string, opts FetchOptions) 
 	}
 
 	req.Header.Set("Accept", "application/json, text/plain, */*")
-	req.Header.Set("User-Agent", fmt.Sprintf("xbond/%s mihomo/%s", version.Version, version.CoreVersion))
+	req.Header.Set("User-Agent", subscriptionUserAgent())
 	if opts.InstallHeader != "" {
 		req.Header.Set("X-XBond-Install", opts.InstallHeader)
 	}
@@ -231,24 +235,13 @@ func FetchSubscription(ctx context.Context, fetchURL string, opts FetchOptions) 
 		result.WebPageURL = webURL
 	}
 
-	// Parse Content-Disposition filename
+	// Parse Content-Disposition filename or Profile-Title (base64: or plain).
 	if cd := resp.Header.Get("Content-Disposition"); cd != "" {
-		if _, params, err := mime.ParseMediaType(cd); err == nil {
-			if fn, ok := params["filename"]; ok && fn != "" {
-				fn = strings.TrimSuffix(fn, ".json")
-				fn = strings.TrimSuffix(fn, ".yaml")
-				result.Filename = fn
-			}
-		}
-		if result.Filename == "" && strings.Contains(cd, "filename=") {
-			parts := strings.Split(cd, "filename=")
-			if len(parts) > 1 {
-				fn := strings.Split(parts[1], ";")[0]
-				fn = strings.Trim(fn, `"' `)
-				fn = strings.TrimSuffix(fn, ".json")
-				fn = strings.TrimSuffix(fn, ".yaml")
-				result.Filename = fn
-			}
+		result.Filename = parseContentDispositionName(cd)
+	}
+	if result.Filename == "" {
+		if title := strings.TrimSpace(resp.Header.Get("Profile-Title")); title != "" {
+			result.Filename = parseProfileTitle(title)
 		}
 	}
 
@@ -328,6 +321,69 @@ func FetchSubscription(ctx context.Context, fetchURL string, opts FetchOptions) 
 		result.ErrorMessage = fmt.Sprintf("upstream server returned status %d", resp.StatusCode)
 		return result, fmt.Errorf("upstream error %d: %s", resp.StatusCode, string(bodyBytes))
 	}
+}
+
+func parseContentDispositionName(cd string) string {
+	if _, params, err := mime.ParseMediaType(cd); err == nil {
+		if fn := cleanProfileName(params["filename"]); fn != "" {
+			return fn
+		}
+	}
+	// Fallback for non-RFC-strict headers (e.g. unquoted UTF-8 or raw filename*=UTF-8''...).
+	for _, part := range strings.Split(cd, ";") {
+		part = strings.TrimSpace(part)
+		lower := strings.ToLower(part)
+		if strings.HasPrefix(lower, "filename*=") {
+			raw := strings.Trim(part[len("filename*="):], `"' `)
+			if idx := strings.Index(raw, "''"); idx >= 0 {
+				raw = raw[idx+2:]
+			}
+			if fn := cleanProfileName(raw); fn != "" {
+				return fn
+			}
+		}
+	}
+	for _, part := range strings.Split(cd, ";") {
+		part = strings.TrimSpace(part)
+		lower := strings.ToLower(part)
+		if strings.HasPrefix(lower, "filename=") {
+			raw := strings.Trim(part[len("filename="):], `"' `)
+			if fn := cleanProfileName(raw); fn != "" {
+				return fn
+			}
+		}
+	}
+	return ""
+}
+
+func parseProfileTitle(title string) string {
+	trimmed := strings.TrimSpace(title)
+	if len(trimmed) > len("base64:") && strings.EqualFold(trimmed[:len("base64:")], "base64:") {
+		if decoded, err := decodeBase64Any(trimmed[len("base64:"):]); err == nil {
+			trimmed = string(decoded)
+		}
+	}
+	return cleanProfileName(trimmed)
+}
+
+func cleanProfileName(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	// Some panels percent-encode UTF-8 names inside plain filename="..."
+	// rather than using RFC 5987 filename*=UTF-8''...; decode leniently.
+	if strings.Contains(raw, "%") {
+		raw = lenientUnescape(raw)
+	}
+	raw = strings.TrimSpace(raw)
+	for _, suffix := range []string{".yaml", ".yml", ".json", ".conf", ".txt"} {
+		if len(raw) > len(suffix) && strings.EqualFold(raw[len(raw)-len(suffix):], suffix) {
+			raw = raw[:len(raw)-len(suffix)]
+			break
+		}
+	}
+	return strings.TrimSpace(raw)
 }
 
 func createHTTPClient(proxyURL string, timeout time.Duration) *http.Client {

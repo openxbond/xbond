@@ -66,4 +66,59 @@ func TestFetchSubscriptionInstallHeader(t *testing.T) {
 	if got.Get("X-XBond-Install") != "" {
 		t.Fatalf("install beacon must be omitted when unset: %q", got.Get("X-XBond-Install"))
 	}
+	ua := got.Get("User-Agent")
+	for _, token := range []string{"xbond/", "Clash.Meta/", "mihomo/"} {
+		if !strings.Contains(ua, token) {
+			t.Fatalf("User-Agent %q missing compatibility token %q", ua, token)
+		}
+	}
+}
+
+func TestFetchSubscriptionParsesUTF8FilenameAndProfileTitle(t *testing.T) {
+	cases := []struct {
+		name    string
+		headers map[string]string
+		want    string
+	}{
+		{
+			name:    "rfc5987 utf8 filename",
+			headers: map[string]string{"Content-Disposition": `attachment; filename*=UTF-8''%E6%B5%8B%E8%AF%95%E6%9C%BA%E5%9C%BA.yaml`},
+			want:    "测试机场",
+		},
+		{
+			name:    "percent-encoded plain filename",
+			headers: map[string]string{"Content-Disposition": `attachment; filename="%E6%9C%BA%E5%9C%BA%E8%AE%A2%E9%98%85.yml"`},
+			want:    "机场订阅",
+		},
+		{
+			name:    "base64 profile title fallback",
+			headers: map[string]string{"Profile-Title": "base64:5rWL6K+V5qCH6aKY"},
+			want:    "测试标题",
+		},
+		{
+			name:    "plain profile title fallback",
+			headers: map[string]string{"Profile-Title": "My Airport"},
+			want:    "My Airport",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				for k, v := range tc.headers {
+					w.Header().Set(k, v)
+				}
+				_, _ = w.Write([]byte("{}"))
+			}))
+			defer srv.Close()
+
+			resp, err := FetchSubscription(context.Background(), srv.URL, FetchOptions{})
+			if err != nil {
+				t.Fatalf("fetch failed: %v", err)
+			}
+			if resp.Filename != tc.want {
+				t.Fatalf("Filename = %q, want %q", resp.Filename, tc.want)
+			}
+		})
+	}
 }
