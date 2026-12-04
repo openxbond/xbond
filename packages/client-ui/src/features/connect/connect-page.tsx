@@ -430,6 +430,12 @@ export default function Connect() {
   }, [history, trafficState, trafficWindow]);
 
   const running = hasLocalAPI && (status?.engine.running ?? false);
+  // 核心已恢復運行（例如超時後由後台協調接管）時清掉過期的連接失敗彈窗。
+  const [wasRunning, setWasRunning] = useState(running);
+  if (running !== wasRunning) {
+    setWasRunning(running);
+    if (running && connectError !== null) setConnectError(null);
+  }
   const sub = hasLocalAPI ? (status?.activeSub ?? null) : null;
   const quota = subscriptionQuota(sub);
   // 本地 daemon 冷启动中（config 解析或首次状态读取未完成）：首页不再

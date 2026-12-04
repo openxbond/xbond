@@ -36,7 +36,11 @@ const TRAY_QUIT: &str = "tray_quit";
 const TRAY_NODE_PREFIX: &str = "tray_node/";
 
 const POLL_INTERVAL: Duration = Duration::from_secs(2);
-const INTENT_TIMEOUT: Duration = Duration::from_secs(10);
+const INTENT_TIMEOUT: Duration = Duration::from_secs(30);
+/// Consecutive failed polls before declaring a live daemon offline and raising
+/// the system notification. Mirrors the frontend's offline hysteresis so a
+/// transient hiccup during connect/switch never flashes "核心离线".
+const OFFLINE_FAILURE_THRESHOLD: u32 = 3;
 /// Mirrors the connect page's SERVICE_CHANGE_TIMEOUT_MS (local-runtime.ts):
 /// how long a 虚拟网卡 click waits for `serviceInstalled` to flip after the
 /// elevation prompt was raised, before reporting the attempt as incomplete.
@@ -393,6 +397,41 @@ impl Intent {
     }
 }
 
+#[derive(Debug, Default)]
+struct DaemonLiveness {
+    alive: Option<bool>,
+    consecutive_failures: u32,
+}
+
+impl DaemonLiveness {
+    /// Records one poll result. Returns `(keep_cached, notify_offline)`:
+    /// - `keep_cached`: true during the grace window after a live daemon misses
+    ///   a poll, so the tray keeps showing the last known live state.
+    /// - `notify_offline`: true only on the transition from live to confirmed offline.
+    fn record(&mut self, poll_ok: bool) -> (bool, bool) {
+        if poll_ok {
+            self.consecutive_failures = 0;
+            self.alive = Some(true);
+            return (false, false);
+        }
+        match self.alive {
+            Some(true) => {
+                self.consecutive_failures += 1;
+                if self.consecutive_failures < OFFLINE_FAILURE_THRESHOLD {
+                    (true, false)
+                } else {
+                    self.alive = Some(false);
+                    (false, true)
+                }
+            }
+            None | Some(false) => {
+                self.alive = Some(false);
+                (false, false)
+            }
+        }
+    }
+}
+
 struct TrayShared {
     tray: TrayIcon<Wry>,
     state: Mutex<TrayState>,
@@ -402,7 +441,7 @@ struct TrayShared {
     icon_state: Mutex<String>,
     tooltip: Mutex<String>,
     intent: Mutex<Option<Intent>>,
-    prev_alive: Mutex<Option<bool>>,
+    liveness: Mutex<DaemonLiveness>,
     lang: Mutex<String>,
 }
 
@@ -436,7 +475,7 @@ pub fn setup_tray(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
         icon_state: Mutex::new(String::new()),
         tooltip: Mutex::new("XBond".to_string()),
         intent: Mutex::new(None),
-        prev_alive: Mutex::new(None),
+        liveness: Mutex::new(DaemonLiveness::default()),
         lang: Mutex::new(detect_initial_language()),
     });
 
@@ -643,7 +682,7 @@ fn fill_groups(state: &mut TrayState, proxies: serde_json::Map<String, serde_jso
 }
 
 fn refresh_tray(app: &AppHandle) {
-    let state = poll_state();
+    let polled = poll_state();
 
     let shared = app.state::<TrayShared>();
     let lang = shared
@@ -653,14 +692,17 @@ fn refresh_tray(app: &AppHandle) {
         .clone();
     let i18n = TrayI18n::for_lang(&lang);
 
-    // Only a daemon loss is worth interrupting the user for: a core going
-    // idle can be a peer's own disconnect (CLI, web UI), not an incident.
-    let mut prev_alive = shared.prev_alive.lock().unwrap_or_else(|e| e.into_inner());
-    if *prev_alive == Some(true) && !state.daemon_ok {
+    // Only a confirmed daemon loss is worth interrupting the user for: a core
+    // going idle can be a peer's own disconnect, and a single slow poll during
+    // connect/switch is absorbed by the grace window.
+    let (keep_cached, notify_offline) = shared
+        .liveness
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .record(polled.daemon_ok);
+    if notify_offline {
         notify(app, i18n.notify_offline_title, i18n.notify_offline_body);
     }
-    *prev_alive = Some(state.daemon_ok);
-    drop(prev_alive);
 
     // Expired intents are inert but still cleared so they can't confuse a
     // later display pass.
@@ -675,7 +717,13 @@ fn refresh_tray(app: &AppHandle) {
         }
     }
 
-    *shared.state.lock().unwrap_or_else(|e| e.into_inner()) = state.clone();
+    let state = {
+        let mut guard = shared.state.lock().unwrap_or_else(|e| e.into_inner());
+        if !keep_cached {
+            *guard = polled;
+        }
+        guard.clone()
+    };
     display_tray(app, &state, i18n, &lang);
 }
 
@@ -1389,5 +1437,33 @@ mod tests {
             decide_tun_click(false, false, true, "wintun_missing"),
             TunClick::ReportWintunMissing
         );
+    }
+
+    #[test]
+    fn test_daemon_liveness_hysteresis() {
+        let mut liveness = DaemonLiveness::default();
+        // Initial offline does not fire a "stopped responding" notification.
+        assert_eq!(liveness.record(false), (false, false));
+
+        // Daemon comes online.
+        assert_eq!(liveness.record(true), (false, false));
+
+        // Transient poll failures within the threshold keep the cached state
+        // and stay silent.
+        assert_eq!(liveness.record(false), (true, false));
+        assert_eq!(liveness.record(false), (true, false));
+
+        // Recovery resets the consecutive-failure counter.
+        assert_eq!(liveness.record(true), (false, false));
+        assert_eq!(liveness.record(false), (true, false));
+        assert_eq!(liveness.record(false), (true, false));
+
+        // Third consecutive failure confirms offline and notifies once.
+        assert_eq!(liveness.record(false), (false, true));
+        assert_eq!(liveness.record(false), (false, false));
+
+        // Coming back online re-arms the notification for a future outage.
+        assert_eq!(liveness.record(true), (false, false));
+        assert_eq!(liveness.record(false), (true, false));
     }
 }

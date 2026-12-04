@@ -256,7 +256,7 @@ func (c *Client) Down(ctx context.Context) (bool, error) {
 }
 
 func (c *Client) Restart(ctx context.Context) error {
-	return c.request(ctx, http.MethodPost, "/localapi/v0/restart", nil, nil)
+	return c.requestSlow(ctx, http.MethodPost, "/localapi/v0/restart", nil, nil)
 }
 
 // SetMode updates preferences. Port is tri-state like Up: nil unchanged,
@@ -270,7 +270,7 @@ func (c *Client) SetMode(ctx context.Context, mode engine.TakeoverMode, routing 
 	if port != nil {
 		payload["port"] = *port
 	}
-	return c.request(ctx, http.MethodPatch, "/localapi/v0/mode", payload, nil)
+	return c.requestSlow(ctx, http.MethodPatch, "/localapi/v0/mode", payload, nil)
 }
 
 // Login binds a subscription (XBond token or universal source) as the login

@@ -171,26 +171,27 @@ func (c *runtimeController) saveProxySnapshot(snap sysproxy.Snapshot) error {
 	return nil
 }
 
-// SampleSystemProxy reads the host proxy state once under the runtime lock.
-// handleStatus feeds the snapshot to both the drift judgment and the
-// three-tier evaluation so one status poll costs one host read.
+// SampleSystemProxy reads the host proxy state once without acquiring c.mu,
+// so status polls stay responsive while an Up/Configure/Reload holds the
+// runtime lock. handleStatus feeds the snapshot to both the drift judgment
+// and the three-tier evaluation so one status poll costs one host read.
 func (c *runtimeController) SampleSystemProxy() (sysproxy.Snapshot, error) {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	return c.proxyGet()
 }
 
 // SystemProxyDrift judges one host proxy read against the daemon's takeover
-// ownership. Drift is only claimed while this process owns the system
-// proxy: without ownership the host settings belong to someone else and are
-// not ours to report on.
+// ownership. Reads prefs and ownership under stateMu so status polling never
+// blocks behind a slow connect or mode switch. Drift is only claimed while
+// this process owns the system proxy: without ownership the host settings
+// belong to someone else and are not ours to report on.
 func (c *runtimeController) SystemProxyDrift(snap sysproxy.Snapshot, readErr error) SystemProxyDriftStatus {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	prefs := c.Preferences()
+	c.stateMu.RLock()
+	prefs := c.prefs
+	owned := c.originalProxy != nil
+	c.stateMu.RUnlock()
 	d := SystemProxyDriftStatus{
 		Intent: prefs.SystemProxy,
-		Owned:  c.originalProxy != nil,
+		Owned:  owned,
 	}
 	if readErr != nil {
 		if d.Owned {
@@ -242,7 +243,9 @@ func (c *runtimeController) ReassertSystemProxy() error {
 			return err
 		}
 		owned := before
+		c.stateMu.Lock()
 		c.originalProxy = &owned
+		c.stateMu.Unlock()
 	}
 	if err := c.proxySet(fmt.Sprintf("127.0.0.1:%d", prefs.MixedPort), sysproxy.DefaultBypass()); err != nil {
 		return fmt.Errorf("apply system proxy: %w", err)
@@ -261,7 +264,9 @@ func (c *runtimeController) ReleaseSystemProxy() error {
 		if err := os.Remove(paths.SysproxySnapshotPath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return fmt.Errorf("remove system proxy recovery state: %w", err)
 		}
+		c.stateMu.Lock()
 		c.originalProxy = nil
+		c.stateMu.Unlock()
 	}
 	prefs := c.Preferences()
 	prefs.SystemProxy = false
@@ -326,10 +331,7 @@ func (c *runtimeController) delegatedActive() bool {
 // LocalProxyURL returns the loopback HTTP proxy URL when a takeover core is
 // running locally or delegated, or "" otherwise.
 func (c *runtimeController) LocalProxyURL() string {
-	c.mu.Lock()
-	connected := c.connectedLocked()
-	c.mu.Unlock()
-	if !connected {
+	if !c.connectedLocked() {
 		return ""
 	}
 	port := c.Preferences().MixedPort
@@ -878,11 +880,13 @@ func (c *runtimeController) applyLocked(ctx context.Context, options runtimeOpti
 	}
 	c.stateMu.Lock()
 	c.prefs = next
+	if run {
+		c.originalProxy = originalProxy
+	}
 	c.stateMu.Unlock()
 	if run {
 		c.applied = append([]byte(nil), runtimeJSON...)
 		c.appliedSubID = targetID
-		c.originalProxy = originalProxy
 		c.pendingApply = false
 	}
 	return nil
@@ -908,6 +912,9 @@ func (c *runtimeController) stopLocked() (bool, error) {
 		if err := os.Remove(paths.SysproxySnapshotPath()); err != nil && !errors.Is(err, fs.ErrNotExist) {
 			return true, err
 		}
+		c.stateMu.Lock()
+		c.originalProxy = nil
+		c.stateMu.Unlock()
 	}
 	if c.delegatedActive() {
 		// The machine session must release the ports and the TUN adapter
@@ -919,7 +926,6 @@ func (c *runtimeController) stopLocked() (bool, error) {
 	if err := c.engine.Stop(); err != nil {
 		return true, fmt.Errorf("stop core: %w", err)
 	}
-	c.originalProxy = nil
 	c.pendingApply = false
 	return true, nil
 }
@@ -1105,9 +1111,8 @@ func (c *runtimeController) UpdateDue(ctx context.Context, now time.Time) error 
 
 // Delegated reports whether takeover currently rides the machine-scoped
 // daemon; the status surface reads the remote engine state when it does.
+// delegate.Active() has its own lock, so this never blocks behind c.mu.
 func (c *runtimeController) Delegated() bool {
-	c.mu.Lock()
-	defer c.mu.Unlock()
 	return c.delegatedActive()
 }
 

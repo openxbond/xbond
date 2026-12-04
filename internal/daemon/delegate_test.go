@@ -594,3 +594,90 @@ func TestDelegateTracksWintunMissingFromRemoteStatus(t *testing.T) {
 		t.Fatal("expected WintunMissing=false after recovery")
 	}
 }
+
+func TestDelegateManagerDoesNotClampApplyTimeoutAtClientLevel(t *testing.T) {
+	d := newDelegateManager(nil)
+	if d.http.Timeout != 0 {
+		t.Fatalf("client-level Timeout=%v clamps per-request apply timeout (%v)", d.http.Timeout, delegateApplyTimeout)
+	}
+	if delegateApplyTimeout < 60*time.Second {
+		t.Fatalf("delegateApplyTimeout=%v is too short for cold TUN startup", delegateApplyTimeout)
+	}
+}
+
+// Status polling (tray's ?light=1 and UI's full /status) must stay responsive
+// while Up() holds runtimeController.mu waiting on a slow delegated apply,
+// otherwise the tray's short poll timeout falsely reports "core offline".
+func TestHandleStatusDoesNotBlockDuringSlowDelegatedApply(t *testing.T) {
+	if localTunCapable() {
+		t.Skip("delegation only engages when the process cannot open TUN locally")
+	}
+	restoreInstalled := overrideSystemInstalled(true)
+	defer restoreInstalled()
+
+	applyStarted := make(chan struct{})
+	releaseApply := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/localapi/v0/remote/status":
+			writeJSON(w, http.StatusOK, remoteReply{Ok: true, Status: engine.EngineStatus{}})
+		case "/localapi/v0/remote/apply":
+			close(applyStarted)
+			<-releaseApply
+			writeJSON(w, http.StatusOK, remoteReply{
+				Ok:     true,
+				Status: engine.EngineStatus{Running: true, TakeoverMode: engine.ModeTun},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	f := newRuntimeFixture(t)
+	f.controller.proxyGet = func() (sysproxy.Snapshot, error) { return sysproxy.Snapshot{}, nil }
+	d := newTestDelegate(srv)
+	f.controller.delegate = d
+	server := &Server{
+		engineMgr: engine.NewManager(10),
+		subMgr:    f.subs,
+		runtime:   f.controller,
+		delegate:  d,
+	}
+
+	tunOn := true
+	upDone := make(chan error, 1)
+	go func() {
+		upDone <- f.controller.Up(context.Background(), runtimeOptions{Tun: &tunOn})
+	}()
+
+	select {
+	case <-applyStarted:
+	case <-time.After(3 * time.Second):
+		t.Fatal("delegated apply never started")
+	}
+
+	for _, path := range []string{"/localapi/v0/status?light=1", "/localapi/v0/status"} {
+		done := make(chan int, 1)
+		go func(p string) {
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodGet, p, nil)
+			server.handleStatus(rec, req)
+			done <- rec.Code
+		}(path)
+		select {
+		case code := <-done:
+			if code != http.StatusOK {
+				t.Fatalf("%s returned %d while delegated apply in flight", path, code)
+			}
+		case <-time.After(500 * time.Millisecond):
+			close(releaseApply)
+			t.Fatalf("%s blocked behind slow delegated apply", path)
+		}
+	}
+
+	close(releaseApply)
+	if err := <-upDone; err != nil {
+		t.Fatalf("Up failed: %v", err)
+	}
+}

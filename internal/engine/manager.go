@@ -168,6 +168,19 @@ func (c *singBoxCore) stop() error {
 	return closeErr
 }
 
+type managerStateSnapshot struct {
+	running      bool
+	core         CoreFormat
+	takeoverMode TakeoverMode
+	routingMode  RoutingMode
+	mixedPort    int
+	allowLan     bool
+	clashPort    int
+	clashSecret  string
+	startedAt    time.Time
+	client       *ClashClient
+}
+
 type Manager struct {
 	mu            sync.RWMutex
 	core          coreDriver
@@ -185,19 +198,48 @@ type Manager struct {
 	client      *ClashClient
 	ringLogger  *RingLogger
 	portHandoff bool
+
+	// stateMu guards a read-only snapshot published on lifecycle transitions so
+	// Status/IsRunning/Client never block behind a slow Start/Reload/Stop.
+	stateMu sync.RWMutex
+	state   managerStateSnapshot
 }
 
 func NewManager(ringCap int) *Manager {
 	if ringCap <= 0 {
 		ringCap = 1000
 	}
-	return &Manager{
+	m := &Manager{
 		ringLogger:   NewRingLogger(ringCap),
 		takeoverMode: ModeSysproxy,
 		routingMode:  RoutingRule,
 		mixedPort:    7890,
 		clashPort:    9090,
 	}
+	m.publishStateLocked()
+	return m
+}
+
+func (m *Manager) publishStateLocked() {
+	var core CoreFormat
+	if m.core != nil {
+		core = m.core.kind()
+	}
+	snap := managerStateSnapshot{
+		running:      m.running,
+		core:         core,
+		takeoverMode: m.takeoverMode,
+		routingMode:  m.routingMode,
+		mixedPort:    m.mixedPort,
+		allowLan:     m.allowLan,
+		clashPort:    m.clashPort,
+		clashSecret:  m.clashSecret,
+		startedAt:    m.startedAt,
+		client:       m.client,
+	}
+	m.stateMu.Lock()
+	m.state = snap
+	m.stateMu.Unlock()
 }
 
 // EnablePortHandoff prepares listeners in the machine-scoped daemon to hand
@@ -213,42 +255,41 @@ func GenerateSecret() string {
 }
 
 func (m *Manager) IsRunning() bool {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.running
+	m.stateMu.RLock()
+	running := m.state.running
+	m.stateMu.RUnlock()
+	return running
 }
 
 func (m *Manager) Status() EngineStatus {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
+	m.stateMu.RLock()
+	s := m.state
+	m.stateMu.RUnlock()
 
 	var uptime int64
-	if m.running && !m.startedAt.IsZero() {
-		uptime = int64(time.Since(m.startedAt).Seconds())
-	}
-	var core CoreFormat
-	if m.core != nil {
-		core = m.core.kind()
+	if s.running && !s.startedAt.IsZero() {
+		uptime = int64(time.Since(s.startedAt).Seconds())
 	}
 
 	return EngineStatus{
-		Running:       m.running,
-		Core:          core,
-		TakeoverMode:  m.takeoverMode,
-		RoutingMode:   m.routingMode,
-		MixedPort:     m.mixedPort,
-		AllowLan:      m.allowLan,
-		ClashPort:     m.clashPort,
-		ClashSecret:   m.clashSecret,
-		StartedAt:     m.startedAt,
+		Running:       s.running,
+		Core:          s.core,
+		TakeoverMode:  s.takeoverMode,
+		RoutingMode:   s.routingMode,
+		MixedPort:     s.mixedPort,
+		AllowLan:      s.allowLan,
+		ClashPort:     s.clashPort,
+		ClashSecret:   s.clashSecret,
+		StartedAt:     s.startedAt,
 		UptimeSeconds: uptime,
 	}
 }
 
 func (m *Manager) Client() *ClashClient {
-	m.mu.RLock()
-	defer m.mu.RUnlock()
-	return m.client
+	m.stateMu.RLock()
+	client := m.state.client
+	m.stateMu.RUnlock()
+	return client
 }
 
 func (m *Manager) RingLog() *RingLogger {
@@ -328,6 +369,7 @@ func (m *Manager) startLocked(runtimeConfig []byte) error {
 	m.startedAt = time.Now()
 	m.runtimeConfig = append([]byte(nil), runtimeConfig...)
 	m.client = NewClashClient(m.clashPort, m.clashSecret)
+	m.publishStateLocked()
 
 	m.ringLogger.Append(LogLevelInfo, fmt.Sprintf("%s v%s core started (mixed: %d, clash: %d)",
 		coreDisplayName(format), versionForCore(format), m.mixedPort, m.clashPort))
@@ -361,6 +403,7 @@ func (m *Manager) stopLocked() error {
 	m.running = false
 	m.client = nil
 	m.startedAt = time.Time{}
+	m.publishStateLocked()
 	m.ringLogger.Append(LogLevelInfo, "core stopped")
 	return stopErr
 }
@@ -456,6 +499,7 @@ func (m *Manager) SetRoutingMode(mode RoutingMode, runtimeConfig []byte) error {
 	}
 	m.routingMode = mode
 	m.runtimeConfig = append([]byte(nil), runtimeConfig...)
+	m.publishStateLocked()
 	return nil
 }
 

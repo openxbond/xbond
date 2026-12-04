@@ -62,3 +62,23 @@ func TestReloadRestoresRunningCoreWhenNewListenerCannotStart(t *testing.T) {
 		}
 	}
 }
+
+func TestStatusDoesNotBlockWhileLifecycleLockHeld(t *testing.T) {
+	m := NewManager(10)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	done := make(chan struct{})
+	go func() {
+		_ = m.Status()
+		_ = m.IsRunning()
+		_ = m.Client()
+		close(done)
+	}()
+
+	select {
+	case <-done:
+	case <-time.After(200 * time.Millisecond):
+		t.Fatal("Status/IsRunning/Client blocked while lifecycle lock was held")
+	}
+}
