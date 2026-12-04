@@ -13,7 +13,7 @@
 - **桌面候選**：Linux 的 deb/rpm 版本同樣不接受 `-`，桌面 RC 安裝包一律以數字基底版本打包（與 iOS 一致）。因此同基線穩定版發布後，桌面 RC 不會收到自動更新提示，需手動安裝穩定版；Android 依構建號、iOS 依 TestFlight 可正常升級。
 - **不可變**：一個 Tag／版本號對應一條帶證據的候選鏈（commit、run、摘要/簽名）。公開後絕不復用；已產出的候選視為佔用，有問題修復後升 `rc.N` 或升穩定補丁號。
 - **Tag 來源**：只從 `main` 的首父提交建立，該提交必須是已驗收的里程碑合併或 release blocker 修復；分支與合流規則見[分支與版本政策](specs/branch-and-release-policy.md)。
-- **更新說明**：每個版本一個 `docs/releases/<x.y.z>/` 目錄，按 locale 分檔；`zh-hk.md`、`en-us.md`、`zh-cn.md`、`ko.md`、`fa.md` 五個檔案都必要。RC 與穩定版共用同一份基線說明；真實 Tag 缺少任何一個語言時 preflight 失敗，演練才回退到 conventional 提交彙總。
+- **更新說明**：每個版本一個 `docs/releases/<x.y.z>/` 目錄，按 locale 分檔；`zh-hk.md`、`en-us.md`、`zh-cn.md`、`ko.md`、`fa.md`、`ru.md` 六個檔案都必要。RC 與穩定版共用同一份基線說明；真實 Tag 缺少任何一個語言時 preflight 失敗，演練才回退到 conventional 提交彙總。撰寫風格見[更新說明規範](specs/branch-and-release-policy.md#更新說明)。
 - **版本來源**：檔案版本只在 `package.json` 維護；`pnpm version:set <x.y.z>` 一次同步其餘來源（Tauri、Cargo、iOS 工程、Android 版本回退、Go 預設與前端回退），`pnpm check:version`（已包含在 `pnpm check`）校驗一致。候選號只存在於 Tag，不寫進檔案版本。
 
 ## 建置入口與產物
@@ -69,7 +69,7 @@ macOS DMG 由 Finder 寫入背景及圖標佈局。在已登入圖形桌面的 T
 
 RC 產物可用於安裝與 TestFlight 驗收，但**不得**作為穩定自動更新來源；公開穩定版前的試錯消耗 `rc.N`，不消耗新的穩定版號。
 
-發布說明優先讀取 `docs/releases/<version>/` 下的各語言檔案，按 `zh-hk`、`en-us`、`zh-cn`、`ko`、`fa` 順序分段；真實 Tag 缺少任何一個語言時 preflight 失敗。演練或檔案缺失時才由 `scripts/release/notes.ts` 按 Conventional Commits 彙總，隱藏 `chore`、`ci`、`docs`、`test`、`style`、`build`，附升級須知與完整比較連結，正文不含 hash。更新說明面向用戶，寫新增能力、行為改進、修復與升級須知，不列提交清單。
+發布說明優先讀取 `docs/releases/<version>/` 下的各語言檔案，按 `zh-hk`、`en-us`、`zh-cn`、`ko`、`fa`、`ru` 順序分段；真實 Tag 缺少任何一個語言時 preflight 失敗。演練或檔案缺失時才由 `scripts/release/notes.ts` 按 Conventional Commits 彙總，隱藏 `chore`、`ci`、`docs`、`test`、`style`、`build`，附升級須知與完整比較連結，正文不含 hash。更新說明寫給終端用戶看，簡練白話、只寫用戶可感知的變化，省略實作與技術細節（詳見[更新說明規範](specs/branch-and-release-policy.md#更新說明)）。
 
 ## 1. 推 Tag 與 Prepare
 

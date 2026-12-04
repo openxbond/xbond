@@ -1,4 +1,4 @@
-- Added Cloud announcement center and top banner: view full Markdown announcements, custom tags, personal notifications (such as referral rewards), unread counts, and cross-device read-status sync for signed-in XBond Cloud accounts, with desktop alerts for urgent security and maintenance notices.
-- Improved notification permissions and localized OS alerts: Android and iOS prompt once for notification permission on first connect without blocking the VPN, Settings shows live permission status with a direct link to system notification settings, and VPN status and error notifications are localized across Desktop, Android, and iOS.
-- Unified default/fallback language and live announcement localization: announcements and Cloud overview copy follow your active UI language (`zh-HK` default baseline), and fixed mobile cold-start sync ignoring the bound subscription's language.
-- UI polish: fixed a brief vertical scrollbar flash on narrow screens when opening the Proxies view.
+- Added the XBond Cloud announcement center and top banner with personal notifications and cross-device read sync.
+- Improved mobile notification permission prompts, added a quick link in Settings, and localized system notifications across platforms.
+- Cloud announcements and account info now switch immediately when you change language, fixing a mobile startup language mismatch.
+- Fixed a brief scrollbar flicker on the Proxies page on narrow screens.

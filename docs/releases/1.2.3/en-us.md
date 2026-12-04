@@ -1,3 +1,3 @@
-- Fixed false "Core Offline / Backend service stopped responding" alerts during connect and mode/TUN switches by decoupling status reads from core reload locks and adding tray offline hysteresis.
-- Increased timeouts for privileged TUN delegation and tray actions so cold TUN startup and large subscription reloads no longer trigger premature connection-failed errors; stale connection error dialogs now clear automatically once the core is running.
-- Fixed offline configuration validation triggering a blocking GeoIP database download when `fallback` DNS servers are configured without an explicit `fallback-filter`.
+- Fixed false "Core Offline" and connection-failed alerts when connecting or switching proxy/TUN modes.
+- Outdated connection error messages now clear automatically once connected.
+- Fixed slow validation on certain subscription configurations.

@@ -75,3 +75,5 @@
 `AGENTS.md` 是跨工具的規則入口；工具專屬 adapter 不作第二份事實來源。工作流與指令維護在本文及指向的文件，避免複製整份第三方 skill。
 
 文件採繁體中文，技術名稱保留原名。主 `README.md` 用英文；`README.<locale>.md` 是翻譯，內容變更先改英文基準。Markdown 段落不硬換行（`proseWrap: "never"`）；import 排序交給 Oxfmt。長期行為用 [規格格式](docs/specs/spec-format.md)，進度與證據用 [任務記錄](docs/tasks/README.md)。規則變更須檢查入口、連結、命令與完成條件是否一致。
+
+更新說明（`docs/releases/<version>/<locale>.md`）寫給終端用戶看：用白話短句寫用戶能直接感知的結果（1–5 條，相關改動合併），省略實作機制、內部術語、設定鍵名與根因細節；撰寫規範與範例見 [更新說明](docs/specs/branch-and-release-policy.md#更新說明)。

@@ -1,5 +1,3 @@
-- Android: Fixed system back navigation in sheets and top-level tabs, wired native haptic cues and preferences, prevented self-traffic routing loops on empty allowlists, and improved Android 14+ network handover tracking and VPN service teardown.
-- Android: Removed an unused local controller proxy listener to tighten in-process loopback security.
-- Windows: Bundled architecture-matched `wintun.dll` for both amd64 and arm64, extracted it inside the machine service directory for delegated TUN, and waited synchronously for UAC elevation results.
-- Windows: Broadcast WinINet system proxy updates immediately, restored the system proxy cleanly on session logoff or shutdown, and removed machine service files during uninstall.
-- Desktop: Fixed packaged daemon startup races and crash self-healing, synced Windows autostart toggles with background service startup, and cleaned Linux autostart entries on uninstall.
+- Android: Fixed back gestures not closing dialogs and improved network switching and VPN stability.
+- Windows: Fixed TUN permission prompts, instant system proxy updates, sign-out proxy cleanup, and full uninstall cleanup.
+- Desktop: Fixed first-launch startup and background service recovery, plus auto-start sync and Linux uninstall cleanup.

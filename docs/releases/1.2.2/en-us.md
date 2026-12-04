@@ -1,2 +1,2 @@
-- Cloud OAuth sign-in, token refresh, and account overview requests now prefer the running local proxy core and automatically fall back to a direct connection on transport failure, preventing direct connection resets from blocking sign-in.
-- Added collapsible error details to the signed-out account error card so network or authorization failures are directly visible.
+- Improved XBond Cloud sign-in and account sync reliability when direct connections are unstable.
+- Added expandable error details to sign-in failure cards for easier troubleshooting.
