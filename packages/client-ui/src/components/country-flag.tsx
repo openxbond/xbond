@@ -23,7 +23,7 @@ export function CountryFlag({
         "fi-" + normalized,
         avatar
           ? "!inline-block !size-full !m-0 !rounded-none !bg-cover !bg-center !shadow-none !border-0 before:!hidden before:!content-none"
-          : "mr-1.5 inline-block h-[13.5px] w-[18px] shrink-0 rounded-[2.5px] bg-cover leading-[13.5px] shadow-[0_0_0_1px_oklch(0_0_0/12%)] align-[-1.5px] before:hidden",
+          : "me-1.5 inline-block h-[13.5px] w-[18px] shrink-0 rounded-[2.5px] bg-cover leading-[13.5px] shadow-[0_0_0_1px_oklch(0_0_0/12%)] align-[-1.5px] before:hidden",
         className,
       )}
       style={
@@ -46,27 +46,36 @@ export function CountryFlag({
 const REGIONAL_INDICATOR_PAIR = /([\uD83C][\uDDE6-\uDDFF]){2}/;
 
 const COUNTRY_NAME_MAP: Array<[RegExp, string]> = [
-  [/香港|Hong\s*Kong|\bHK\b/i, "hk"],
-  [/日本|Japan|Tokyo|Osaka|\bJP\b/i, "jp"],
-  [/台湾|Taiwan|Taipei|\bTW\b/i, "tw"],
-  [/美国|United\s*States|America|USA|\bUS\b/i, "us"],
-  [/新加坡|Singapore|狮城|\bSG\b/i, "sg"],
-  [/韩国|Korea|Seoul|\bKR\b/i, "kr"],
-  [/英国|United\s*Kingdom|\bUK\b|\bGB\b|London/i, "gb"],
-  [/德国|Germany|Frankfurt|\bDE\b/i, "de"],
-  [/法国|France|Paris|\bFR\b/i, "fr"],
-  [/加拿大|Canada|\bCA\b/i, "ca"],
-  [/澳大利亚|澳洲|Australia|Sydney|\bAU\b/i, "au"],
-  [/荷兰|Netherlands|Amsterdam|\bNL\b/i, "nl"],
-  [/俄罗斯|Russia|Moscow|\bRU\b/i, "ru"],
-  [/印度|India|\bIN\b/i, "in"],
-  [/马来西亚|Malaysia|\bMY\b/i, "my"],
-  [/土耳其|Turkey|\bTR\b/i, "tr"],
-  [/巴西|Brazil|\bBR\b/i, "br"],
-  [/阿根廷|Argentina|\bAR\b/i, "ar"],
-  [/菲律宾|Philippines|\bPH\b/i, "ph"],
-  [/泰国|Thailand|\bTH\b/i, "th"],
-  [/越南|Vietnam|\bVN\b/i, "vn"],
+  [/香港|Гонконг|هنگ\s*کنگ|홍콩|Hong\s*Kong|\bHK\b/i, "hk"],
+  [/日本|Япония|ژاپن|일본|Japan|Tokyo|Osaka|\bJP\b/i, "jp"],
+  [/台湾|台灣|Тайвань|تایوان|대만|Taiwan|Taipei|\bTW\b/i, "tw"],
+  [
+    /美国|美國|США|Соединённые\s*Штаты|آمریکا|미국|United\s*States|America|USA|\bUS\b/i,
+    "us",
+  ],
+  [/新加坡|Сингапур|سنگاپور|싱가포르|Singapore|狮城|\bSG\b/i, "sg"],
+  [/韩国|韓國|Южная\s*Корея|کره|한국|Korea|Seoul|\bKR\b/i, "kr"],
+  [
+    /英国|英國|Великобритания|بریتانیا|영국|United\s*Kingdom|\bUK\b|\bGB\b|London/i,
+    "gb",
+  ],
+  [/德国|德國|Германия|آلمان|독일|Germany|Frankfurt|\bDE\b/i, "de"],
+  [/法国|法國|Франция|فرانسه|프랑스|France|Paris|\bFR\b/i, "fr"],
+  [/加拿大|Канада|کانادا|캐나다|Canada|\bCA\b/i, "ca"],
+  [
+    /澳大利亚|澳洲|澳大利亞|Австралия|استرالیا|호주|Australia|Sydney|\bAU\b/i,
+    "au",
+  ],
+  [/荷兰|荷蘭|Нидерланды|هلند|네덜란드|Netherlands|Amsterdam|\bNL\b/i, "nl"],
+  [/俄罗斯|俄羅斯|Россия|روسیه|러시아|Russia|Moscow|\bRU\b/i, "ru"],
+  [/印度|Индия|هند|인도|India|\bIN\b/i, "in"],
+  [/马来西亚|馬來西亞|Малайзия|مالزی|말레이시아|Malaysia|\bMY\b/i, "my"],
+  [/土耳其|Турция|ترکیه|튀르키예|Turkey|\bTR\b/i, "tr"],
+  [/巴西|Бразилия|برزیل|브라질|Brazil|\bBR\b/i, "br"],
+  [/阿根廷|Аргентина|آرژانتین|아르헨티나|Argentina|\bAR\b/i, "ar"],
+  [/菲律宾|菲律賓|Филиппины|فیلیپین|필리핀|Philippines|\bPH\b/i, "ph"],
+  [/泰国|泰國|Таиланд|تایلند|태국|Thailand|\bTH\b/i, "th"],
+  [/越南|Вьетнам|ویتنام|베트남|Vietnam|\bVN\b/i, "vn"],
 ];
 
 /**
@@ -122,7 +131,7 @@ export function renderNodeTitle(name: string): ReactNode {
 
     return (
       <span className="inline-flex w-full max-w-full min-w-0 items-center align-middle">
-        {before && <span className="mr-1 shrink-0">{before} </span>}
+        {before && <span className="me-1 shrink-0">{before} </span>}
         <CountryFlag code={countryCode} />
         <span className="min-w-0 flex-1 overflow-hidden text-ellipsis whitespace-nowrap">
           {after || name}

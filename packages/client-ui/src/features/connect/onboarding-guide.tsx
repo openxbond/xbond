@@ -86,7 +86,7 @@ function PathCard({
         {cta}
         <ArrowRight
           aria-hidden="true"
-          className="size-3.5 transition-transform group-hover:translate-x-0.5"
+          className="size-3.5 transition-transform group-hover:translate-x-0.5 rtl:-scale-x-100"
         />
       </span>
     </Card>
@@ -152,7 +152,7 @@ export function OnboardingGuide({ className }: OnboardingGuideProps) {
       {/* Clipboard Sniffer Bar (if candidate detected) */}
       {candidate && (
         <div className="mx-auto flex w-full max-w-2xl animate-in items-center justify-between gap-3 rounded-card border border-brand/30 bg-card p-3.5 fade-in-50 slide-in-from-top-2 duration-300">
-          <div className="flex min-w-0 items-center gap-2.5 pl-1">
+          <div className="flex min-w-0 items-center gap-2.5 ps-1">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand-action text-brand-action-foreground">
               <Check className="size-4" aria-hidden="true" />
             </span>
@@ -172,7 +172,7 @@ export function OnboardingGuide({ className }: OnboardingGuideProps) {
             className="shrink-0"
           >
             {t("importHandoffOpen")}
-            <ArrowRight className="ml-1 size-3.5" />
+            <ArrowRight className="ms-1 size-3.5 rtl:-scale-x-100" />
           </Button>
         </div>
       )}

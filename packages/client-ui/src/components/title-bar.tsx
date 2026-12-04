@@ -86,7 +86,7 @@ export function TitleBar() {
       className="z-50 flex h-[var(--titlebar-height)] shrink-0 select-none bg-transparent max-md:hidden"
     >
       {!IS_MACOS && (
-        <div className="ml-auto flex items-stretch">
+        <div className="ms-auto flex items-stretch">
           <button
             type="button"
             onClick={runWindowCommand("minimize_main_window")}

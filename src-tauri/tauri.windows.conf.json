@@ -11,7 +11,8 @@
           "SimpChinese",
           "TradChinese",
           "Korean",
-          "Farsi"
+          "Farsi",
+          "Russian"
         ],
         "displayLanguageSelector": true,
         "installerHooks": "./installer-hooks.nsh"

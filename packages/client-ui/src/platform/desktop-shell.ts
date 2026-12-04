@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 
 import { invokeDesktop, isDesktopApp } from "@/platform/local-api-bootstrap";
-import { useLanguage } from "@/state/user-preferences";
 
 import { handleDesktopShortcut } from "./desktop-shortcuts.ts";
 
@@ -90,13 +89,6 @@ function rememberPrompted(value: string): boolean {
 export function useDesktopShell(): void {
   const navigate = useNavigate();
   const { t } = useTranslation("onboarding");
-  const { lang } = useLanguage();
-
-  useEffect(() => {
-    const invoke = invokeDesktop();
-    if (!invoke) return;
-    void invoke("set_tray_language", { lang }).catch(() => {});
-  }, [lang]);
 
   useEffect(() => {
     const invoke = invokeDesktop();

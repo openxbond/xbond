@@ -106,6 +106,7 @@ function UpstreamList({
       {values.map((upstream, index) => (
         <div key={index} className="flex items-center gap-2">
           <Input
+            dir="ltr"
             className="h-8 min-w-0 flex-1 font-mono text-xs"
             placeholder={t("dnsUpstreamPlaceholder")}
             value={upstream}
@@ -713,7 +714,10 @@ export default function SubscriptionDetail({
             {/* URL Display with Copy and Edit buttons */}
             <div className="flex items-center gap-2 rounded-control border border-border/80 bg-inset px-3 py-2">
               <Globe className="size-4 shrink-0 text-muted-foreground" />
-              <span className="flex-1 select-all truncate font-mono text-xs text-foreground">
+              <span
+                dir="ltr"
+                className="flex-1 select-all truncate font-mono text-xs text-foreground"
+              >
                 {sub.urlOrFile || "—"}
               </span>
               {sub.urlOrFile && (
@@ -773,7 +777,10 @@ export default function SubscriptionDetail({
 
         {isLocal && (
           <div className="flex items-center gap-2 rounded-control border border-border bg-inset px-3 py-2">
-            <span className="flex-1 select-all truncate font-mono text-xs text-foreground">
+            <span
+              dir="ltr"
+              className="flex-1 select-all truncate font-mono text-xs text-foreground"
+            >
               {sub.urlOrFile || "—"}
             </span>
           </div>
@@ -1208,7 +1215,7 @@ export default function SubscriptionDetail({
           <DialogHeader>
             <DialogTitle>{t("override")}</DialogTitle>
           </DialogHeader>
-          <div className="flex flex-col flex-1 overflow-y-auto gap-4 py-1 pr-1 text-xs">
+          <div className="flex flex-col flex-1 overflow-y-auto gap-4 py-1 pe-1 text-xs">
             <p className="text-muted-foreground">{t("overrideHint")}</p>
 
             {/* 出口清單拿不到時如實說明，不讓「只有 DIRECT」假裝成全部 */}
@@ -1299,6 +1306,7 @@ export default function SubscriptionDetail({
                             className="flex items-center gap-2"
                           >
                             <Input
+                              dir="ltr"
                               className="h-8 min-w-0 flex-1 font-mono text-xs"
                               placeholder={t("ruleInputPlaceholder")}
                               value={rule}

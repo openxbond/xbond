@@ -194,10 +194,10 @@ function PerAppVpnPanel({ onSaved }: { onSaved?: () => void }) {
         <div className="relative min-w-0 flex-1">
           <Search
             aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/60"
+            className="pointer-events-none absolute top-1/2 start-2.5 size-3.5 -translate-y-1/2 text-muted-foreground/60"
           />
           <input
-            className="h-10 w-full rounded-xl border border-border/80 bg-inset/60 pr-3 pl-8 text-sm text-foreground placeholder:text-muted-foreground hover:border-brand/40 focus:border-brand focus:bg-card focus:outline-none"
+            className="h-10 w-full rounded-xl border border-border/80 bg-inset/60 pe-3 ps-8 text-sm text-foreground placeholder:text-muted-foreground hover:border-brand/40 focus:border-brand focus:bg-card focus:outline-none"
             value={query}
             placeholder={t("perAppVpn.searchApps")}
             onChange={(event) => setQuery(event.target.value)}

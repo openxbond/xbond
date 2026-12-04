@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_check">업데이트 확인</string>
+    <string name="update_checking">업데이트 확인 중…</string>
+    <string name="update_development">이 개발 빌드는 수동 업데이트만 지원합니다.</string>
+    <string name="update_current">XBond가 최신 버전입니다.</string>
+    <string name="update_available">XBond %1$s 사용 가능</string>
+    <string name="update_confirm">업데이트를 다운로드하고 Android 설치 화면을 여시겠습니까?</string>
+    <string name="update_download">업데이트 다운로드</string>
+    <string name="update_downloading">업데이트 다운로드 중…</string>
+    <string name="update_failed">업데이트를 확인하거나 설치할 수 없습니다. 다시 시도해 주세요.</string>
+    <string name="update_permission_denied">업데이트를 완료하려면 XBond의 앱 설치 권한을 허용해 주세요.</string>
+</resources>

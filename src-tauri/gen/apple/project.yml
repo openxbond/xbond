@@ -79,6 +79,7 @@ targets:
           - UIInterfaceOrientationLandscapeRight
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleLocalizations: [zh-HK, zh-Hans, en, ko, fa, ru]
         XBondAppStoreURL: $(XBOND_APP_STORE_URL)
         NSAppTransportSecurity:
           NSAllowsLocalNetworking: true

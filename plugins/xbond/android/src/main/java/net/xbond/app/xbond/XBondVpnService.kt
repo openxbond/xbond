@@ -403,24 +403,7 @@ class XBondVpnService : VpnService() {
         }
     }
 
-    private fun localizedContext(): Context {
-        val code = runCatching {
-            getSharedPreferences("xbond_ui_preferences", Context.MODE_PRIVATE)
-                .getString("app_lang", null)
-        }.getOrNull() ?: return this
-        val locale = when (code) {
-            "zh_HK" -> Locale.Builder().setLanguage("zh").setRegion("HK").build()
-            "zh_CN" -> Locale.Builder().setLanguage("zh").setRegion("CN").build()
-            "en_US" -> Locale.Builder().setLanguage("en").setRegion("US").build()
-            "ko" -> Locale.Builder().setLanguage("ko").build()
-            "fa" -> Locale.Builder().setLanguage("fa").build()
-            "ru" -> Locale.Builder().setLanguage("ru").build()
-            else -> return this
-        }
-        val config = Configuration(resources.configuration)
-        config.setLocale(locale)
-        return createConfigurationContext(config)
-    }
+    private fun localizedContext(): Context = AppLocale.localizedContext(this)
 
     private fun ensureNotificationChannels(manager: NotificationManager, l10n: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return

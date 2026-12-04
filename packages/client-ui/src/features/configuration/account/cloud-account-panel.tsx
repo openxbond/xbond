@@ -368,7 +368,7 @@ export default function AccountPanel() {
         >
           {/* Connected Stepper */}
           <div className="relative">
-            <div className="absolute top-4 right-8 left-8 h-0.5 -translate-y-1/2 bg-inset">
+            <div className="absolute top-4 end-8 start-8 h-0.5 -translate-y-1/2 bg-inset">
               <div
                 className="h-full w-full origin-left bg-brand-strong transition-transform duration-500 ease-out motion-reduce:transition-none"
                 style={{

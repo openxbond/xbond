@@ -155,16 +155,16 @@ export function TrafficChart({
         {/* Y 轴刻度 (自适应如 100K/50K/0, 500K/250K/0, 30/15/0)。
             刻度中心对齐 SVG 网格线（viewBox 高度的 2%/50%/98%）。 */}
         <div
-          className="relative w-8 shrink-0 select-none text-right font-mono text-[10px] leading-none tabular-nums text-muted-foreground"
+          className="relative w-8 shrink-0 select-none text-end font-mono text-[10px] leading-none tabular-nums text-muted-foreground"
           aria-hidden="true"
         >
-          <span className="absolute top-[2%] right-0 -translate-y-1/2">
+          <span className="absolute top-[2%] end-0 -translate-y-1/2">
             {scale.top}
           </span>
-          <span className="absolute top-1/2 right-0 -translate-y-1/2">
+          <span className="absolute top-1/2 end-0 -translate-y-1/2">
             {scale.mid}
           </span>
-          <span className="absolute top-[98%] right-0 -translate-y-1/2">
+          <span className="absolute top-[98%] end-0 -translate-y-1/2">
             {scale.bottom}
           </span>
         </div>
@@ -172,7 +172,7 @@ export function TrafficChart({
         {/* 图表主区域 */}
         <div className="relative min-h-16 min-w-0 flex-1 xl:min-h-24">
           {stale && staleLabel && samples.length > 0 && (
-            <span className="absolute top-0 right-0 z-10 animate-in fade-in-0 rounded-full bg-inset px-2 py-0.5 text-label text-muted-foreground duration-300">
+            <span className="absolute top-0 end-0 z-10 animate-in fade-in-0 rounded-full bg-inset px-2 py-0.5 text-label text-muted-foreground duration-300">
               {staleLabel}
             </span>
           )}

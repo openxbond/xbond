@@ -310,43 +310,67 @@ pub const RU: TrayI18n = TrayI18n {
 impl TrayI18n {
     pub fn for_lang(lang: &str) -> &'static Self {
         let l = lang.trim().to_lowercase().replace('-', "_");
-        if l.starts_with("zh_cn") || l.starts_with("zh_hans") || l == "zh" {
+        if l.starts_with("zh_cn") || l.starts_with("zh_sg") || l.starts_with("zh_hans") || l == "zh"
+        {
             &ZH_CN
         } else if l.starts_with("zh") {
             &ZH_HK
         } else if l.starts_with("ko") {
             &KO
-        } else if l.starts_with("fa") {
+        } else if l.starts_with("fa") || l.starts_with("prs") {
             &FA
         } else if l.starts_with("ru") {
             &RU
-        } else {
+        } else if l.starts_with("en") {
             &EN_US
+        } else {
+            &ZH_HK
         }
     }
 }
 
+/// Maps one locale tag (`zh_HK`, `ru_RU.UTF-8`) to a supported UI language by
+/// its primary subtag, matching the webview's language detection.
+fn language_from_tag(tag: &str) -> Option<&'static str> {
+    let base = tag.split('.').next().unwrap_or(tag).to_lowercase();
+    let mut parts = base.split(['-', '_']);
+    let primary = parts.next().unwrap_or_default();
+    let subtags: Vec<&str> = parts.collect();
+    Some(match primary {
+        "zh" => {
+            if subtags
+                .iter()
+                .any(|part| matches!(*part, "hk" | "mo" | "tw" | "hant"))
+            {
+                "zh_HK"
+            } else {
+                "zh_CN"
+            }
+        }
+        "ko" => "ko",
+        "fa" | "prs" => "fa",
+        "ru" => "ru",
+        "en" => "en_US",
+        _ => return None,
+    })
+}
+
 fn detect_initial_language() -> String {
-    for var in &["LC_ALL", "LC_MESSAGES", "LANG"] {
+    // A saved interface language wins over the OS locale: an autostart to the
+    // tray must not flip the menu back to the system language.
+    if let Ok(preferences) = crate::desktop_preferences::DesktopPreferences::load() {
+        if let Some(lang) = preferences
+            .tray_language
+            .as_deref()
+            .and_then(language_from_tag)
+        {
+            return lang.to_string();
+        }
+    }
+    for var in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(val) = std::env::var(var) {
-            let lower = val.to_lowercase();
-            if lower.contains("zh_cn") || lower.contains("zh-cn") || lower.contains("zh_hans") {
-                return "zh_CN".to_string();
-            }
-            if lower.contains("zh") {
-                return "zh_HK".to_string();
-            }
-            if lower.contains("ko") {
-                return "ko".to_string();
-            }
-            if lower.contains("fa") {
-                return "fa".to_string();
-            }
-            if lower.contains("ru") {
-                return "ru".to_string();
-            }
-            if lower.contains("en") {
-                return "en_US".to_string();
+            if let Some(lang) = language_from_tag(&val) {
+                return lang.to_string();
             }
         }
     }
@@ -1391,8 +1415,23 @@ mod tests {
         assert_eq!(TrayI18n::for_lang("en").connect, "Connect");
         assert_eq!(TrayI18n::for_lang("ko").connect, "연결");
         assert_eq!(TrayI18n::for_lang("fa").connect, "اتصال");
+        assert_eq!(TrayI18n::for_lang("zh_SG").connect, "连接");
         assert_eq!(TrayI18n::for_lang("ru").connect, "Подключить");
-        assert_eq!(TrayI18n::for_lang("unknown").connect, "Connect");
+        assert_eq!(TrayI18n::for_lang("unknown").connect, "連線");
+    }
+
+    #[test]
+    fn test_language_from_tag() {
+        assert_eq!(language_from_tag("zh_HK"), Some("zh_HK"));
+        assert_eq!(language_from_tag("zh-TW"), Some("zh_HK"));
+        assert_eq!(language_from_tag("zh_CN.UTF-8"), Some("zh_CN"));
+        assert_eq!(language_from_tag("zh_SG"), Some("zh_CN"));
+        assert_eq!(language_from_tag("en_US.UTF-8"), Some("en_US"));
+        assert_eq!(language_from_tag("ko_KR"), Some("ko"));
+        assert_eq!(language_from_tag("fa_IR"), Some("fa"));
+        assert_eq!(language_from_tag("prs_AF"), Some("fa"));
+        assert_eq!(language_from_tag("ru_RU.UTF-8"), Some("ru"));
+        assert_eq!(language_from_tag("de_DE"), None);
     }
 
     /// Wording parity with the frontend (connect-page / nav), checked per

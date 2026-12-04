@@ -115,7 +115,10 @@ export function DaemonSecretGate() {
               </>
             ) : (
               <>
-                <ArrowRight aria-hidden="true" className="size-4" />
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-4 rtl:-scale-x-100"
+                />
                 <span>{t("daemonSecretSubmit")}</span>
               </>
             )}

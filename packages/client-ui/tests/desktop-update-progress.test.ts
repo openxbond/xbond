@@ -43,6 +43,9 @@ test("selectLocalizedReleaseNote picks matching locale and falls back to en-us",
   assert.equal(selectLocalizedReleaseNote(notes, "zh-CN"), "- 简体中文更新");
   assert.equal(selectLocalizedReleaseNote(notes, "zh-HK"), "- 繁體中文更新");
   assert.equal(selectLocalizedReleaseNote(notes, "zh-TW"), "- 繁體中文更新");
+  assert.equal(selectLocalizedReleaseNote(notes, "zh_HK"), "- 繁體中文更新");
+  assert.equal(selectLocalizedReleaseNote(notes, "zh_CN"), "- 简体中文更新");
+  assert.equal(selectLocalizedReleaseNote(notes, "en_US"), "- English changes");
   assert.equal(
     selectLocalizedReleaseNote(notes, "ru"),
     "- Обновление на русском",

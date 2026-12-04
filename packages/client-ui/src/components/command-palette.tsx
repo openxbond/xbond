@@ -446,7 +446,7 @@ export function CommandPalette() {
                       onClick={() => void handleSelect(idx)}
                       onMouseEnter={() => setActiveIndex(idx)}
                       className={cn(
-                        "group relative flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-left transition-colors",
+                        "group relative flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-2 text-start transition-colors",
                         isSelected
                           ? "bg-inset text-foreground ring-1 ring-brand/30"
                           : "text-foreground/90 hover:bg-surface-inset/80 hover:text-foreground",
@@ -474,7 +474,7 @@ export function CommandPalette() {
                       </div>
 
                       {isSelected && (
-                        <div className="flex items-center gap-1 text-caption font-medium text-brand-text shrink-0 ml-2 animate-in fade-in-50 duration-150">
+                        <div className="flex items-center gap-1 text-caption font-medium text-brand-text shrink-0 ms-2 animate-in fade-in-50 duration-150">
                           <span className="text-caption font-mono opacity-80">
                             {t("footer.select")}
                           </span>

@@ -195,7 +195,7 @@ var modeCmd = &cobra.Command{
 			if err := client.SetMode(ctx, targetTakeover, engine.RoutingMode(modeRouting), modePortPtr, allowLanPtr); err != nil {
 				return err
 			}
-			fmt.Println("Mode preferences updated successfully.")
+			fmt.Println(i18n.T(i18n.Detect(), "mode.updated"))
 		}
 
 		st, err := client.GetStatus(ctx)

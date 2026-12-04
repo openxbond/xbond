@@ -453,7 +453,7 @@ export default function Settings() {
                       {activeConnCount}
                     </span>
                   )}
-                  <ChevronRight className="size-4" />
+                  <ChevronRight className="size-4 rtl:-scale-x-100" />
                 </div>
               </Link>
 
@@ -469,7 +469,7 @@ export default function Settings() {
                     {sb("rules")}
                   </span>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground" />
+                <ChevronRight className="size-4 text-muted-foreground rtl:-scale-x-100" />
               </Link>
 
               <Link
@@ -484,7 +484,7 @@ export default function Settings() {
                     {sb("logs")}
                   </span>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground" />
+                <ChevronRight className="size-4 text-muted-foreground rtl:-scale-x-100" />
               </Link>
 
               <Link
@@ -499,7 +499,7 @@ export default function Settings() {
                     {sb("diagnostics")}
                   </span>
                 </div>
-                <ChevronRight className="size-4 text-muted-foreground" />
+                <ChevronRight className="size-4 text-muted-foreground rtl:-scale-x-100" />
               </Link>
 
               {isAndroid && (
@@ -522,7 +522,7 @@ export default function Settings() {
                         {splitSummary}
                       </span>
                     )}
-                    <ChevronRight className="size-4" />
+                    <ChevronRight className="size-4 rtl:-scale-x-100" />
                   </div>
                 </button>
               )}

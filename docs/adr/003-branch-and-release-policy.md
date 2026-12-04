@@ -32,7 +32,7 @@
 採方案 C。
 
 1. `main` 是唯一長期分支；`<type>/<slug>` 短期分支從 `main` 開出，PR 一律以 `main` 為 base，squash 合入，一 PR 一提交。
-2. 里程碑邊界是 `main` 首父上的 `chore(release): X.Y.Z` 發布提交（版本與五語言更新說明），Tag 只從 `main` 的首父提交建立；歷史仍以里程碑為單位閱讀。
+2. 里程碑邊界是 `main` 首父上的 `chore(release): X.Y.Z` 發布提交（版本與多語言更新說明），Tag 只從 `main` 的首父提交建立；歷史仍以里程碑為單位閱讀。
 3. 版本採嚴格 SemVer；只支援最新穩定版；已推送或公開的 Tag 不可移動、刪除或重用。
 4. 每個版本的更新說明放在 `docs/releases/<version>/<locale>.md`，按語言分檔；五個語言檔案都必要。發佈流程直接讀取目錄，真實 Tag 缺少任何一個語言即失敗。
 5. 已發佈穩定版的阻塞缺陷走 release blocker 例外：`fix/release-<version>-<slug>` 對 `main` 開 PR 修復，升 patch 版本重走定版與發佈；例外不得夾帶功能。

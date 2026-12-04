@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="update_check">Проверить обновления</string>
+    <string name="update_checking">Проверка обновлений…</string>
+    <string name="update_development">Эта сборка для разработки обновляется только вручную.</string>
+    <string name="update_current">Установлена актуальная версия XBond.</string>
+    <string name="update_available">Доступен XBond %1$s</string>
+    <string name="update_confirm">Скачать обновление и открыть установщик Android?</string>
+    <string name="update_download">Скачать обновление</string>
+    <string name="update_downloading">Загрузка обновления…</string>
+    <string name="update_failed">Не удалось проверить или установить обновление. Попробуйте снова.</string>
+    <string name="update_permission_denied">Разрешите XBond установку приложений для завершения обновления.</string>
+</resources>

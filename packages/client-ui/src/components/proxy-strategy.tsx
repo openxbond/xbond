@@ -33,7 +33,7 @@ export function StrategyDirectory({
   return (
     <nav
       className={cn(
-        "flex h-full min-h-0 flex-col gap-1.5 overflow-y-auto border-r border-border/80 bg-inset/30 p-2.5 [scrollbar-width:thin] max-md:hidden",
+        "flex h-full min-h-0 flex-col gap-1.5 overflow-y-auto border-e border-border/80 bg-inset/30 p-2.5 [scrollbar-width:thin] max-md:hidden",
         className,
       )}
       aria-label={label}

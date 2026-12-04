@@ -7,6 +7,7 @@
 !define XBOND_LANG_TRADCHINESE 1028
 !define XBOND_LANG_KOREAN 1042
 !define XBOND_LANG_FARSI 1065
+!define XBOND_LANG_RUSSIAN 1049
 
 ; Windows 10 is the documented minimum: the Evergreen WebView2 installer and
 ; the Tauri 2.12 stack no longer run on Windows 7/8.1. CurrentMajorVersionNumber
@@ -18,6 +19,7 @@ LangString XBondRequiresWin10 ${XBOND_LANG_SIMPCHINESE} "XBond 需要 Windows 10
 LangString XBondRequiresWin10 ${XBOND_LANG_TRADCHINESE} "XBond 需要 Windows 10 或更新版本。"
 LangString XBondRequiresWin10 ${XBOND_LANG_KOREAN} "XBond에는 Windows 10 이상이 필요합니다."
 LangString XBondRequiresWin10 ${XBOND_LANG_FARSI} "XBond به ویندوز ۱۰ یا جدیدتر نیاز دارد."
+LangString XBondRequiresWin10 ${XBOND_LANG_RUSSIAN} "Для работы XBond требуется Windows 10 или новее."
 
 ; The NSIS template only registers the main binary with the Restart Manager
 ; (CheckIfAppIsRunning), but xbond-daemon.exe is a second product executable:

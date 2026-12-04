@@ -68,7 +68,7 @@ export function Provider(props: ProvidersProps) {
       )}
       <div className="flex flex-col justify-between md:flex-row md:items-center">
         <div className="flex items-center">
-          <span className="mr-6">{provider.name}</span>
+          <span className="me-6">{provider.name}</span>
           <Badge variant="secondary">{provider.vehicleType}</Badge>
         </div>
         <div className="flex items-center pt-3 md:pt-0">
@@ -79,7 +79,7 @@ export function Provider(props: ProvidersProps) {
             variant="ghost"
             size="icon-sm"
             aria-label={t("providerHealthCheck")}
-            className="ml-4 text-destructive hover:text-destructive"
+            className="ms-4 text-destructive hover:text-destructive"
             disabled={visible}
             onClick={handleHealthCheck}
           >
@@ -89,7 +89,7 @@ export function Provider(props: ProvidersProps) {
             variant="ghost"
             size="icon-sm"
             aria-label={t("providerUpdate")}
-            className="ml-1"
+            className="ms-1"
             disabled={visible}
             onClick={handleUpdate}
           >
