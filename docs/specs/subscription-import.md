@@ -24,7 +24,9 @@
 
 ### 分享連結與 Base64
 
-支援明文連結清單及標準／URL-safe Base64，分別接受有／無 padding。首期分享連結支援 Trojan 與 VLESS 的已實作選項，包括基本 TCP、TLS 及 WebSocket；其他協定或選項回報所在行，整份拒絕。節點憑據缺失、壞 URL、未知選項與重複選項均不能跳過後仍回報成功。不含已知協定 scheme 的文本以「無法識別的格式」拒絕，不產生逐行誤導錯誤。
+支援明文連結清單、SIP008 JSON（`servers`）及標準／URL-safe／混編 Base64（接受有／無 padding、換行空白、UTF-8 BOM 及前置 `#` 註釋行），亦容忍 Base64 包裹的原生 Clash YAML／sing-box JSON。分享連結支援主流通用訂閱協定：`trojan`（含 Shadowrocket `obfs=websocket`／`obfsParam`）、`vless`（含 TLS／REALITY／flow／WS／HTTPUpgrade／gRPC／H2／HTTP／XHTTP）、`vmess`（v2rayN Base64 JSON、Shadowrocket Base64 URI 與 Xray VMessAEAD URI）、`ss`（SIP002、Legacy Base64、`obfs`／`v2ray-plugin` 與 `uot`）、`ssr`、`hysteria`、`hysteria2`／`hy2`（含埠跳躍與 `mport`）、`tuic`（v4／v5）、`anytls`、`wireguard`／`wg` 及帶顯式連接埠的 `socks`／`socks5`／`socks5h`／`http`／`https`。解析器對節點名與憑據中的未轉義字元（如 `%`、`@`、空格、`|`）作容錯處理，安全忽略第三方面板附加的未知擴展 query 參數，並對空白、重複或與保留策略名（`Proxy`、`Auto` 及核心內建策略）衝突的節點名稱自動正規化與去重。
+
+多行通用訂閱中每個轉換後的節點先經 mihomo 節點解析器核驗；個別不支援協定、無效佔位或非代理網址行會被跳過而保留其餘有效節點，整份無任何有效節點時回報首個錯誤位置與固定原因。不含已知協定 scheme 的文本以「無法識別的格式」拒絕，不產生逐行誤導錯誤。
 
 錯誤只包含固定說明、欄位與清單位置，不包含完整 URI、節點密碼或來源原文。解析後仍由所屬核心作完整校驗；格式可解析不等於能連線。
 
@@ -34,7 +36,7 @@
 
 圖形介面收到 `updateError` 保留輸入並顯示失敗與原因，不清空表單或顯示導入成功。後續更新檢測或校驗失敗時，保留上一份有效下載配置、hash、成功時間及運行狀態。
 
-XBond 閘道訂閱以 `target=clash` 取得 Clash YAML（UA `xbond/<v> mihomo/<v>`）；配額、ETag、更新間隔與網頁 URL 行為不變。
+訂閱抓取請求使用 `xbond/<v> Clash.Meta/<core> mihomo/<core>` 作為 `User-Agent`，同時相容區分大小寫的 `Clash` 判斷與現代 Clash.Meta／mihomo 面板，使自適應 UA 的第三方通用訂閱直接下發完整 Clash 配置；並從 `Content-Disposition`（含 RFC 5987 `filename*=` 與 percent-encoded `filename`）或 `Profile-Title`（含 `base64:`）提取訂閱名稱供未自訂名稱的來源自動命名。配額、ETag、更新間隔與網頁 URL 行為不變。
 
 XBond 閘道抓取另帶 `X-XBond-Install` 匿名安裝信標：`id=<32 位十六進制隨機數>; app=<應用版本>; os=<作業系統>; osv=<系統版本，未知時省略>; arch=<架構>`。ID 首次啟動隨機生成、存於資料目錄（`install-id`），不綁硬件或帳號，解除安裝重裝即新 ID。第三方（universal）訂閱抓取不帶此標頭，UA 也不變，伺服器學不到任何安裝資訊。閘道據此統計活躍安裝、系統與版本分佈；伺服器端只落匿名日級彙總，不存 IP，不關聯帳號。
 
@@ -44,7 +46,7 @@ XBond 閘道抓取另帶 `X-XBond-Install` 匿名安裝信標：`id=<32 位十�
 | --- | --- | --- |
 | IMPORT-01 | Clash YAML 原樣透傳並歸 mihomo；sing-box JSON 原樣透傳並歸 sing-box；位元組不變；配額註釋照常解析 | `internal/sub/compatibility_test.go` |
 | IMPORT-02 | 兩種格式都通過所屬核心校驗；壞配置在核心校驗閘被拒；無 proxies／providers 的 Clash 文件與無 outbounds 的 JSON 在檢測層拒絕 | 同上；`internal/engine.Validate` |
-| IMPORT-03 | 任一分享連結無效則整份失敗且錯誤不含憑據；四種 Base64 均接受並產生可用 Clash 文檔 | 同上 |
+| IMPORT-03 | 無效分享連結拒絕且錯誤不含憑據；多協議通用訂閱（含擴展參數、重名節點與混入無效行）與四種 Base64 均產生經核心校驗的 Clash 文檔 | 同上、`internal/sub/sharelink_test.go` |
 | IMPORT-04 | 失敗更新保留有效配置、hash、時間與活躍狀態；兩種格式分別記錄並持久化 | 同上 |
 | IMPORT-05 | LocalAPI 校驗失敗維持活躍來源及核心；有效配置才套用 | `internal/daemon/import_test.go`、`server_test.go` |
 | IMPORT-06 | 啟動遷移只補記 Format，不改寫來源；不可識別來源標記錯誤 | `internal/sub/migrate_test.go` |
@@ -52,6 +54,6 @@ XBond 閘道抓取另帶 `X-XBond-Install` 匿名安裝信標：`id=<32 位十�
 
 ## 已知限制
 
-兩個核心同時內嵌使二進制體積增大；同一時間仍只運行一個核心。Windows 上快速來回切換核心可能遇到端口釋放延遲，切換失敗會整體回滾並可重試。mihomo 的 GEOIP／GEOSITE 規則在首次校驗與啟動時需要下載 geodata；離線環境失敗屬核心行為。分享連結首期僅支援 Trojan 與 VLESS。來源端口跟隨與本機固定端口覆蓋的解析、生效及展示規則由運行配置契約（runtime-configuration.md）定義。完整覆蓋編輯、代理更新路徑、版本回滾與原生 VPN 也不由本規格推定完成。
+兩個核心同時內嵌使二進制體積增大；同一時間仍只運行一個核心。Windows 上快速來回切換核心可能遇到端口釋放延遲，切換失敗會整體回滾並可重試。mihomo 的 GEOIP／GEOSITE 規則在首次校驗與啟動時需要下載 geodata；離線環境失敗屬核心行為。來源端口跟隨與本機固定端口覆蓋的解析、生效及展示規則由運行配置契約（runtime-configuration.md）定義。完整覆蓋編輯、代理更新路徑、版本回滾與原生 VPN 也不由本規格推定完成。
 
 測試使用臨時資料、loopback 及核心替身；配置經核心驗證不證明真實節點、TLS 對端或外部連通成功。Clash 欄位參考 [Mihomo 文檔](https://wiki.metacubex.one/)，sing-box 欄位以其釘定版本的選項結構為準，實際接受範圍以釘定依賴與驗收共同核對。

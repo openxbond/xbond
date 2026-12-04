@@ -22,7 +22,8 @@ export interface ImportCandidate {
   value: string;
 }
 
-const SHARE_LINK = /^(ss|ssr|vmess|vless|trojan|hysteria|hysteria2|tuic):\/\//i;
+const SHARE_LINK =
+  /^(ss|ssr|vmess|vless|trojan|hysteria|hysteria2|hy2|tuic|anytls|wg|wireguard):\/\//i;
 const BARE_URL = /^https?:\/\/\S+$/i;
 const CONFIG_SUFFIX = /\.(yaml|yml)$/i;
 const SUBSCRIPTION_HINT = /[?&](token|sub|target|flag|url|endpoint|remote)=/i;

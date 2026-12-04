@@ -433,6 +433,8 @@ func (m *Manager) AddUniversal(
 	}
 
 	subID := fmt.Sprintf("uni_%s", hashString(urlOrPath)[:12])
+	name = strings.TrimSpace(name)
+	nameCustomized := name != ""
 	if name == "" {
 		name = fmt.Sprintf("Universal-%s", subID[4:8])
 	}
@@ -450,6 +452,7 @@ func (m *Manager) AddUniversal(
 	meta := SubscriptionMeta{
 		ID:                  subID,
 		Name:                name,
+		NameCustomized:      nameCustomized,
 		Type:                SubTypeUniversal,
 		Kind:                kind,
 		SourceURL:           urlOrPath,
@@ -772,8 +775,18 @@ func (m *Manager) Update(
 			if webPageURL != "" {
 				m.store.Subscriptions[i].WebPageURL = webPageURL
 			}
-			if filename != "" && !m.store.Subscriptions[i].NameCustomized && strings.HasPrefix(m.store.Subscriptions[i].Name, "XBond-") {
-				m.store.Subscriptions[i].Name = filename
+			if filename != "" && !m.store.Subscriptions[i].NameCustomized &&
+				(strings.HasPrefix(m.store.Subscriptions[i].Name, "XBond-") || strings.HasPrefix(m.store.Subscriptions[i].Name, "Universal-")) {
+				nameTaken := false
+				for j := range m.store.Subscriptions {
+					if j != i && m.store.Subscriptions[j].Name == filename {
+						nameTaken = true
+						break
+					}
+				}
+				if !nameTaken {
+					m.store.Subscriptions[i].Name = filename
+				}
 			}
 			m.store.Subscriptions[i].LastDiff = diff
 			updated := m.store.Subscriptions[i]

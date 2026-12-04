@@ -194,22 +194,24 @@ func TestImportFormatsPersistAndFailedUpdatesKeepKnownGoodConfiguration(t *testi
 	validateWithCore(t, stored)
 }
 
-func TestURIImportRejectsPartialSuccessAndNeverEchoesCredentials(t *testing.T) {
+func TestURIImportRejectsUnusableListsAndNeverEchoesCredentials(t *testing.T) {
 	t.Setenv("XBOND_DATA_DIR", t.TempDir())
-	valid := "trojan://fixture-only@example.invalid:443?sni=tls.example.invalid#edge"
 	for _, bad := range []string{
 		"trojan://example.invalid:443",
-		"ss://fixture-secret@example.invalid:443",
-		"trojan://fixture-secret@example.invalid:443?type=grpc",
-		"trojan://fixture-secret@example.invalid:443?unsupported=fixture-secret",
-		"trojan://fixture-secret@example.invalid:443/ignored",
+		"unknown://fixture-secret@example.invalid:443",
+		"trojan://fixture-secret@example.invalid:443?type=kcp",
+		"vless://fixture-secret@example.invalid:99999?security=tls",
+		"ss://not-valid-base64@example.invalid:443",
+		"https://fixture-secret@airport.example.invalid/subscribe?token=fixture-secret",
 	} {
-		if _, _, _, err := DetectAndConvert([]byte(valid + "\n" + bad)); err == nil {
-			t.Fatal("partially supported list was accepted")
+		if _, _, _, err := DetectAndConvert([]byte(bad)); err == nil {
+			t.Fatalf("unusable URI was accepted: %s", bad)
 		} else if strings.Contains(err.Error(), "fixture-secret") {
 			t.Fatalf("credential exposed: %v", err)
 		}
 	}
+
+	valid := "trojan://fixture-only@example.invalid:443?sni=tls.example.invalid&allowInsecure=1&tfo=1#edge"
 	for _, encoding := range []*base64.Encoding{base64.StdEncoding, base64.RawStdEncoding, base64.URLEncoding, base64.RawURLEncoding} {
 		converted, format, _, err := DetectAndConvert([]byte(encoding.EncodeToString([]byte(valid))))
 		if err != nil {
