@@ -1,0 +1,3 @@
+- Improved compatibility with third-party subscription links and mainstream proxy share links, including automatic subscription names.
+- Fixed Russian plural displays, automatic system language detection, and Traditional Chinese release notes in the desktop updater.
+- Enabled right-to-left layout for Persian and completed multi-language support across Windows installer, Android updates/Quick Settings tile, and iOS.
