@@ -116,7 +116,10 @@ func suppressFallbackGeoIP(configBytes []byte) []byte {
 	}
 	fallbackFilter, _ := dns["fallback-filter"].(map[string]any)
 	if fallbackFilter == nil {
-		return configBytes
+		// mihomo defaults fallback-filter.geoip to true when fallback is set
+		// without an explicit fallback-filter block, so create it to suppress
+		// the blocking MMDB download during offline validation.
+		fallbackFilter = make(map[string]any)
 	}
 	fallbackFilter["geoip"] = false
 	dns["fallback-filter"] = fallbackFilter

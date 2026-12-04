@@ -12,27 +12,21 @@ use serde_json::json;
 use std::sync::OnceLock;
 use std::time::Duration;
 
-const POLL_TIMEOUT: Duration = Duration::from_secs(2);
-const ACTION_TIMEOUT: Duration = Duration::from_secs(10);
+const POLL_TIMEOUT: Duration = Duration::from_secs(3);
+// Connect / mode / TUN actions may trigger cold geodata downloads, large config
+// reloads, or first-time Wintun adapter creation; match daemon delegateApplyTimeout.
+const ACTION_TIMEOUT: Duration = Duration::from_secs(90);
 const INSTALL_TIMEOUT: Duration = Duration::from_secs(120);
 
-fn agent(timeout: Duration) -> ureq::Agent {
-    static POLL: OnceLock<ureq::Agent> = OnceLock::new();
-    static ACTION: OnceLock<ureq::Agent> = OnceLock::new();
-    let build = || {
-        ureq::AgentBuilder::new()
-            .timeout_connect(Duration::from_millis(700))
-            .timeout(timeout)
-            .build()
-    };
-    // Two distinct timeouts per call kind; the slots only cache the config.
-    (if timeout == POLL_TIMEOUT {
-        &POLL
-    } else {
-        &ACTION
-    })
-    .get_or_init(build)
-    .clone()
+fn agent() -> ureq::Agent {
+    static CLIENT: OnceLock<ureq::Agent> = OnceLock::new();
+    CLIENT
+        .get_or_init(|| {
+            ureq::AgentBuilder::new()
+                .timeout_connect(Duration::from_millis(700))
+                .build()
+        })
+        .clone()
 }
 
 fn endpoint() -> Result<(String, String), &'static str> {
@@ -113,7 +107,7 @@ fn request(
 ) -> Result<ureq::Response, String> {
     let (addr, token) = endpoint()?;
     let url = format!("http://{addr}{path}");
-    let req = agent(timeout)
+    let req = agent()
         .request(method, &url)
         .set("X-XBond-Token", &token)
         .timeout(timeout);

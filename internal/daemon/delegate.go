@@ -56,6 +56,11 @@ type remoteReply struct {
 const (
 	delegateStatusTTL = 3 * time.Second
 	delegateProbeTTL  = 2 * time.Second
+	// Delegated TUN apply can run cold geodata downloads, large config parsing,
+	// first-time Wintun adapter creation, port bind retries, readiness probes,
+	// and selection restore — easily exceeding 15s on Windows.
+	delegateApplyTimeout = 90 * time.Second
+	delegateStopTimeout  = 15 * time.Second
 )
 
 // runDelegateReconciler drives the runtime's delegation reconciliation on a
@@ -77,8 +82,9 @@ func (s *Server) runDelegateReconciler() {
 func newDelegateManager(ring *engine.RingLogger) *delegateManager {
 	return &delegateManager{
 		http: &http.Client{
+			// Per-request contexts bound each call (1.5s probe, 5s logs/rules,
+			// 15s stop, 90s apply); a client-level Timeout would clamp Apply.
 			Transport: &http.Transport{DialContext: dialPrivileged},
-			Timeout:   15 * time.Second,
 		},
 		ring: ring,
 	}
@@ -117,7 +123,7 @@ func (d *delegateManager) Apply(config []byte, selections map[string]string) (en
 		headers = map[string]string{delegatedSelectionsHeader: string(raw)}
 	}
 	var reply remoteReply
-	if err := d.post("/localapi/v0/remote/apply", config, &reply, headers); err != nil {
+	if err := d.post("/localapi/v0/remote/apply", config, &reply, headers, delegateApplyTimeout); err != nil {
 		d.noteFailure(fmt.Errorf("delegate TUN takeover: %w", err))
 		return engine.EngineStatus{}, d.lastError
 	}
@@ -144,7 +150,7 @@ func (d *delegateManager) Apply(config []byte, selections map[string]string) (en
 // but the error is reported so callers can surface it.
 func (d *delegateManager) Stop() error {
 	var reply remoteReply
-	err := d.post("/localapi/v0/remote/stop", []byte("{}"), &reply, nil)
+	err := d.post("/localapi/v0/remote/stop", []byte("{}"), &reply, nil, delegateStopTimeout)
 	d.mu.Lock()
 	d.active = false
 	d.lastConfig = nil
@@ -382,8 +388,11 @@ func (d *delegateManager) fetchStatus(ctx context.Context) (engine.EngineStatus,
 	return reply.Status, nil
 }
 
-func (d *delegateManager) post(path string, body []byte, reply *remoteReply, extraHeaders map[string]string) error {
-	ctx, cancel := context.WithTimeout(context.Background(), d.http.Timeout)
+func (d *delegateManager) post(path string, body []byte, reply *remoteReply, extraHeaders map[string]string, timeout time.Duration) error {
+	if d.http.Timeout > 0 && d.http.Timeout < timeout {
+		timeout = d.http.Timeout
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://xbond-system"+path, bytes.NewReader(body))
 	if err != nil {
