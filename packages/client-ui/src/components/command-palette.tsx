@@ -385,7 +385,7 @@ export function CommandPalette() {
     >
       <DialogContent
         showCloseButton={false}
-        className="fixed top-[15%] left-[50%] w-full max-w-xl translate-x-[-50%] translate-y-0 overflow-hidden rounded-card p-0 shadow-elevation-raised sm:top-[18%] desktop:top-[6%]"
+        className="fixed top-[15%] left-[50%] w-full max-w-xl translate-x-[-50%] translate-y-0 overflow-hidden rounded-card p-0 shadow-elevation-raised sm:top-[18%] desktop:top-[10%]"
       >
         <DialogTitle className="sr-only">{t("title")}</DialogTitle>
 
