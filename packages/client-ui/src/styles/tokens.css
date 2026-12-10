@@ -28,7 +28,7 @@
 
   /* Density */
   --page-pad: clamp(0.875rem, 1.6vw, 1.5rem);
-  --sidebar-width: clamp(11.75rem, 17vw, 17rem);
+  --sidebar-width: clamp(12.5rem, 17vw, 17rem);
   --topbar-height: 56px;
   --titlebar-height: 36px;
 

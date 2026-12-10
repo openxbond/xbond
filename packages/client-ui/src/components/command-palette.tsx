@@ -385,7 +385,7 @@ export function CommandPalette() {
     >
       <DialogContent
         showCloseButton={false}
-        className="fixed top-[15%] left-[50%] w-full max-w-xl translate-x-[-50%] translate-y-0 overflow-hidden rounded-card p-0 shadow-elevation-raised sm:top-[18%]"
+        className="fixed top-[15%] left-[50%] w-full max-w-xl translate-x-[-50%] translate-y-0 overflow-hidden rounded-card p-0 shadow-elevation-raised sm:top-[18%] desktop:top-[6%]"
       >
         <DialogTitle className="sr-only">{t("title")}</DialogTitle>
 
@@ -409,8 +409,9 @@ export function CommandPalette() {
           </kbd>
         </div>
 
-        {/* Results List */}
-        <div className="max-h-[380px] overflow-y-auto p-2 [scrollbar-width:thin]">
+        {/* Results List: cap against short viewports (fixed 600px desktop
+            window) so the footer never clips; tall screens keep 380px. */}
+        <div className="max-h-[min(380px,calc(100dvh-15rem))] overflow-y-auto p-2 [scrollbar-width:thin]">
           {items.length === 0 ? (
             <div className="flex flex-col items-center justify-center py-12 px-4 text-center select-none">
               <div className="grid size-10 place-items-center rounded-full bg-surface-inset text-muted-foreground mb-3">

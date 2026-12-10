@@ -129,7 +129,7 @@ function SearchTrigger() {
       onClick={() =>
         window.dispatchEvent(new CustomEvent("open-command-palette"))
       }
-      className="ms-auto inline-flex size-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
+      className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground"
       aria-label={t("searchButton")}
       title={`${t("searchButton")} (${IS_MACOS ? "⌘K" : "Ctrl K"})`}
     >
@@ -153,13 +153,13 @@ function DesktopSidebar() {
       )}
       <div
         data-tauri-drag-region="deep"
-        className="flex h-14 shrink-0 items-center gap-2.5 px-4 xl:h-18"
+        className="flex h-14 shrink-0 items-center gap-2 px-3 xl:h-18"
       >
         <XBondIcon className="size-6 shrink-0" />
-        <span className="text-title font-bold tracking-tight text-foreground">
+        <span className="min-w-0 flex-1 truncate text-body font-bold tracking-tight text-foreground">
           XBond
         </span>
-        <div className="ms-auto flex items-center gap-0.5">
+        <div className="ms-auto flex shrink-0 items-center gap-0.5">
           <NotificationBell />
           <SearchTrigger />
         </div>

@@ -28,7 +28,7 @@ export function NotificationBell({ className }: { className?: string }) {
       }
       title={t("notifications.title")}
       className={cn(
-        "relative inline-flex size-8 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
+        "relative inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-control text-muted-foreground transition-colors hover:bg-sidebar-accent hover:text-foreground",
         className,
       )}
     >

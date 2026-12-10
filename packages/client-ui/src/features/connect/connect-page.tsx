@@ -86,7 +86,8 @@ const focusAtom = atomWithStorage<Record<string, string>>(
   "xbond_focus_groups.v3",
   {},
 );
-const overviewColumns = "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]";
+const overviewColumns =
+  "lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] desktop:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]";
 
 /** 格式化流量速率，如 12.5 MB/s, 3.2 MB/s */
 function formatDisplayRate(bytesPerSec: number): string {
@@ -1106,7 +1107,7 @@ export default function Connect() {
             >
               <section
                 className={cn(
-                  "bento flex min-w-0 flex-col justify-between gap-3 p-3.5 xl:gap-4 xl:p-5 max-lg:order-2",
+                  "bento flex min-w-0 flex-col justify-between gap-3 p-3.5 xl:gap-4 xl:p-5 max-lg:order-2 desktop:order-none",
                   isWeb && "lg:col-start-1 lg:row-span-2 lg:row-start-1",
                 )}
                 aria-label={t("trafficStats")}
@@ -1233,7 +1234,7 @@ export default function Connect() {
 
               <section
                 className={cn(
-                  "bento flex min-w-0 flex-col gap-3 p-3.5 max-lg:order-1 xl:gap-4 xl:p-5",
+                  "bento flex min-w-0 flex-col gap-3 p-3.5 max-lg:order-1 desktop:order-none xl:gap-4 xl:p-5",
                   isWeb && "lg:col-start-2 lg:row-start-1",
                 )}
                 aria-label={t("routingStrategy")}

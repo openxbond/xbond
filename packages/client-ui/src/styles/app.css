@@ -22,6 +22,11 @@
 @custom-variant host-windows (:root[data-host="windows"] &);
 @custom-variant host-ios (:root[data-host="ios"] &);
 @custom-variant host-android (:root[data-host="android"] &);
+/* Fixed 960px Tauri desktop shell: the window never reaches the lg
+   breakpoint, so desktop two-pane arrangements opt in here instead of
+   lowering lg (which would also reshape tablets). Scoped under
+   .desktop-shell, which desktop-shell.ts sets only inside Tauri desktop. */
+@custom-variant desktop (.desktop-shell &);
 
 @theme inline {
   --color-background: var(--background);

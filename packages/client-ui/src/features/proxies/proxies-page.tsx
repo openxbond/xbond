@@ -111,7 +111,7 @@ function ProxyGroups() {
     <section className="flex min-h-0 flex-1 flex-col">
       {/* 手機：策略組切換下拉菜單 */}
       {list.length > 1 && (
-        <div className="mb-3 lg:hidden">
+        <div className="mb-3 lg:hidden desktop:hidden">
           <Select value={selected.name} onValueChange={select}>
             <SelectTrigger
               className="h-10 sm:h-11 w-full justify-between rounded-xl border border-border/80 bg-card/90 px-3 py-2 text-xs shadow-2xs transition-colors hover:border-brand/40 hover:bg-card focus:border-brand"
@@ -199,9 +199,9 @@ function ProxyGroups() {
       )}
       {/* flex chain fills the workspace height instead of a 100vh magic
           number, so the panel edge lands exactly on the page bottom. */}
-      <div className="bento flex min-h-[480px] flex-col overflow-hidden p-0 shadow-elevation-card max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[270px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)]">
+      <div className="bento flex min-h-[480px] flex-col overflow-hidden p-0 shadow-elevation-card max-lg:border-0 max-lg:bg-transparent max-lg:shadow-none lg:grid lg:min-h-0 lg:flex-1 lg:grid-cols-[270px_minmax(0,1fr)] xl:grid-cols-[290px_minmax(0,1fr)] desktop:grid desktop:min-h-0 desktop:flex-1 desktop:grid-cols-[270px_minmax(0,1fr)]">
         <StrategyDirectory
-          className="hidden lg:flex"
+          className="hidden lg:flex desktop:flex"
           label={t("groups")}
           value={selected.name}
           onSelect={select}
