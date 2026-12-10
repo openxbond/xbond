@@ -44,8 +44,6 @@ const FA = {
   },
   titlebar: {
     minimize: "کوچک کردن",
-    maximize: "بیشینه کردن",
-    restore: "بازگردانی",
     close: "بستن",
   },
   sidebar: {

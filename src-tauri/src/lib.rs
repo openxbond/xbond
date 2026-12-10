@@ -26,8 +26,11 @@ use tauri_plugin_window_state::StateFlags;
 /// What the shell persists and restores for the main window. VISIBLE is
 /// deliberately excluded: the webview shows the window itself after first
 /// render (anti-flash), so a restored visibility flag must never beat it.
+/// MAXIMIZED and FULLSCREEN are excluded too: the main window is a fixed
+/// 960x600 surface with no maximized state to restore (an upgrade must never
+/// revive one with no way back).
 pub(crate) fn window_state_flags() -> StateFlags {
-    StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED | StateFlags::FULLSCREEN
+    StateFlags::SIZE | StateFlags::POSITION
 }
 
 // Windows 10 is the documented minimum (see PRODUCT.md). The NSIS installer
@@ -215,8 +218,6 @@ pub fn run() {
             commands::startup_complete,
             commands::close_main_window,
             commands::minimize_main_window,
-            commands::toggle_maximize_main_window,
-            commands::is_main_window_maximized,
             commands::get_close_to_tray,
             commands::set_close_to_tray,
             commands::get_silent_start,

@@ -43,8 +43,6 @@ const RU = {
   },
   titlebar: {
     minimize: "Свернуть",
-    maximize: "Развернуть",
-    restore: "Восстановить",
     close: "Закрыть",
   },
   sidebar: {

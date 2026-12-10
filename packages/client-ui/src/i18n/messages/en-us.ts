@@ -44,8 +44,6 @@ const EN = {
   },
   titlebar: {
     minimize: "Minimize",
-    maximize: "Maximize",
-    restore: "Restore",
     close: "Close",
   },
   sidebar: {

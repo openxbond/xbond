@@ -43,8 +43,6 @@ const HK = {
   },
   titlebar: {
     minimize: "最小化",
-    maximize: "最大化",
-    restore: "還原",
     close: "關閉",
   },
   sidebar: {
