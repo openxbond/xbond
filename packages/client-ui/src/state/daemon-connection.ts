@@ -196,15 +196,26 @@ export function useDaemonConnection() {
 
   /** Manual retry entry: re-resolve the native config, then re-read status. */
   const reconnect = useCallback(async () => {
-    if (!config && isTauriRuntime()) {
-      const shellCfg = await resolveShellLocalAPIConfig();
-      if (shellCfg) {
-        setConfig(shellCfg);
-        setConfigReady(true);
+    if (isTauriRuntime()) {
+      try {
+        const shellCfg = await resolveShellLocalAPIConfig();
+        if (shellCfg) {
+          if (
+            !config ||
+            shellCfg.endpoint !== config.endpoint ||
+            shellCfg.token !== config.token
+          ) {
+            setConfig(shellCfg);
+          }
+          setConfigReady(true);
+        }
+      } catch {
+        // IPC probe failed: fall through to a status re-read so the UI
+        // still reflects the latest reachable fact.
       }
     }
-    if (client) await mutate();
-  }, [config, client, setConfig, setConfigReady, mutate]);
+    await mutate();
+  }, [config, setConfig, setConfigReady, mutate]);
 
   return {
     client,

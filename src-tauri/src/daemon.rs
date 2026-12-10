@@ -350,7 +350,13 @@ fn ensure_daemon_locked(respect_cooldown: bool) -> LocalAPIConfig {
             Err(err) if err.contains("not installed") => {
                 // Re-stage and register the managed desktop binary rather than
                 // registering the bundled sidecar path via `daemon install`.
+                let mut upgrade_in_progress = false;
                 if let Err(rec_err) = reconcile_packaged_daemon_locked() {
+                    // Another process (a concurrent first launch, or a manual
+                    // CLI invocation) is mid-sync and owns the outcome: a
+                    // competing `daemon install` here would start a second
+                    // daemon fighting over the same state directory.
+                    upgrade_in_progress = rec_err.contains("another XBond upgrade is in progress");
                     eprintln!("[XBond Desktop] daemon reconciliation fallback failed: {rec_err}");
                 } else if daemon_running() {
                     return resolve_config();
@@ -360,6 +366,29 @@ fn ensure_daemon_locked(respect_cooldown: bool) -> LocalAPIConfig {
                     );
                 } else if let Some(cfg) = wait_for_daemon() {
                     return cfg;
+                }
+                // Last resort (mirrors the dev branch): register and start
+                // from the sidecar so a fresh install is usable even when
+                // bundle sync failed (e.g. a slow first start that missed
+                // the managed health check). Bundle sync can converge to the
+                // managed copy on a later update; a running daemon beats a
+                // permanently offline app.
+                if !upgrade_in_progress {
+                    match cli_verb(&["daemon", "install"]) {
+                        Ok(_) => {
+                            if let Some(cfg) = wait_for_daemon() {
+                                return cfg;
+                            }
+                            eprintln!(
+                                "[XBond Desktop] daemon install claimed success but the daemon never became reachable"
+                            );
+                        }
+                        Err(install_err) => {
+                            eprintln!(
+                                "[XBond Desktop] daemon install fallback failed: {install_err}"
+                            );
+                        }
+                    }
                 }
             }
             Err(err) => {

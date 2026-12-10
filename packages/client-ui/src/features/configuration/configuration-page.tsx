@@ -45,7 +45,7 @@ export default function Config() {
   const [search, setSearch] = useState("");
   const target = useAPIInfo();
   const [savedControllers] = useExternals();
-  const { refresh, isLocalTarget, daemonState } = useLocalAPI();
+  const { refresh, reconnect, isLocalTarget, daemonState } = useLocalAPI();
   const supported = hasDaemonConfig();
   const offline = supported && daemonState === "offline";
   const connecting = supported && daemonState === "connecting";
@@ -306,7 +306,11 @@ export default function Config() {
         <Alert role="status" className="relative z-10">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-3">
             <span>{t("serviceUnavailable")}</span>
-            <Button variant="outline" size="sm" onClick={() => void refresh()}>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void reconnect()}
+            >
               {common("retry")}
             </Button>
           </AlertDescription>
@@ -462,7 +466,10 @@ export default function Config() {
                 ) : subsError ? (
                   <div className="config-list-empty" role="alert">
                     <p>{t("serviceUnavailable")}</p>
-                    <Button variant="ghost" onClick={() => void refreshSubs()}>
+                    <Button
+                      variant="ghost"
+                      onClick={() => void reconnect().then(() => refreshSubs())}
+                    >
                       {common("retry")}
                     </Button>
                   </div>
