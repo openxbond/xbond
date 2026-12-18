@@ -416,6 +416,7 @@ func applyClashTakeover(raw map[string]any, takeoverMode TakeoverMode) {
 		"172.16.0.0/12",
 		"10.0.0.0/8",
 		"100.64.0.0/10",
+		"fd7a:115c:a1e0::/48",
 		"fe80::/10",
 		"2409:8000::/20",
 	}
@@ -451,7 +452,7 @@ func ensureDNSForTun(raw map[string]any) {
 		dns["fake-ip-range"] = "198.18.0.1/16"
 	}
 	if filter, _ := dns["fake-ip-filter"].([]any); len(filter) == 0 {
-		dns["fake-ip-filter"] = []any{"*.lan", "*.local"}
+		dns["fake-ip-filter"] = []any{"*.lan", "*.local", "*.ts.net"}
 	}
 	raw["dns"] = dns
 }
@@ -529,6 +530,7 @@ func deriveSingBoxRuntime(
 				"172.16.0.0/12",
 				"10.0.0.0/8",
 				"100.64.0.0/10",
+				"fd7a:115c:a1e0::/48",
 				"fe80::/10",
 				"2409:8000::/20",
 			},
