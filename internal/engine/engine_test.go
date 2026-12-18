@@ -8,6 +8,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -646,5 +647,124 @@ func TestManagerMobileStartSkipsListenerProbe(t *testing.T) {
 	}
 	if status.Core != FormatClash {
 		t.Fatalf("unexpected core: %q", status.Core)
+	}
+}
+
+func TestTailscaleTunExcludeFakeIPAndRuleValidation(t *testing.T) {
+	isolateCoreHome(t)
+
+	// 1. Clash TUN derivation excludes Tailscale IPv6 ULA and *.ts.net fake-ip.
+	derivedClash, err := DeriveRuntimeConfig(sampleValidConfig(), ModeTun, RoutingRule, 17893, false, 19093, "secret-ts")
+	if err != nil {
+		t.Fatalf("derive clash tun: %v", err)
+	}
+	rawClash := decodeYAML(t, derivedClash)
+	tunMap, _ := rawClash["tun"].(map[string]any)
+	clashExcludes, _ := tunMap["route-exclude-address"].([]any)
+	var clashExcludeStrs []string
+	for _, v := range clashExcludes {
+		if s, ok := v.(string); ok {
+			clashExcludeStrs = append(clashExcludeStrs, s)
+		}
+	}
+	if !slices.Contains(clashExcludeStrs, "fd7a:115c:a1e0::/48") {
+		t.Fatalf("clash tun route-exclude-address missing fd7a:115c:a1e0::/48: %v", clashExcludes)
+	}
+	dnsMap, _ := rawClash["dns"].(map[string]any)
+	filters, _ := dnsMap["fake-ip-filter"].([]any)
+	var filterStrs []string
+	for _, v := range filters {
+		if s, ok := v.(string); ok {
+			filterStrs = append(filterStrs, s)
+		}
+	}
+	if !slices.Contains(filterStrs, "*.ts.net") {
+		t.Fatalf("clash dns fake-ip-filter missing *.ts.net: %v", filters)
+	}
+
+	// 2. sing-box TUN derivation excludes Tailscale IPv6 ULA.
+	derivedSB, err := DeriveRuntimeConfig(sampleSingBoxConfig(), ModeTun, RoutingRule, 17894, false, 19094, "secret-ts-sb")
+	if err != nil {
+		t.Fatalf("derive sing-box tun: %v", err)
+	}
+	rawSB := decodeJSON(t, derivedSB)
+	inbounds, _ := rawSB["inbounds"].([]any)
+	var sbExcludeStrs []string
+	for _, item := range inbounds {
+		inb, _ := item.(map[string]any)
+		if inb["type"] == "tun" {
+			if arr, ok := inb["route_exclude_address"].([]any); ok {
+				for _, v := range arr {
+					if s, ok := v.(string); ok {
+						sbExcludeStrs = append(sbExcludeStrs, s)
+					}
+				}
+			}
+		}
+	}
+	if !slices.Contains(sbExcludeStrs, "fd7a:115c:a1e0::/48") {
+		t.Fatalf("sing-box tun route_exclude_address missing fd7a:115c:a1e0::/48: %v", sbExcludeStrs)
+	}
+
+	// 3. Validate Clash config with Tailscale port/process/IPv6 rules.
+	clashWithTailscale := []byte(`mixed-port: 17895
+proxies:
+  - name: edge
+    type: trojan
+    server: 127.0.0.1
+    port: 443
+    password: fixture-only
+rules:
+  - DOMAIN-SUFFIX,ts.net,DIRECT
+  - IP-CIDR6,fd7a:115c:a1e0::/48,DIRECT,no-resolve
+  - SRC-PORT,41641,DIRECT
+  - DST-PORT,41641,DIRECT
+  - PROCESS-NAME,tailscaled,DIRECT
+  - PROCESS-NAME,IPNExtension,DIRECT
+  - MATCH,DIRECT
+`)
+	if err := Validate(clashWithTailscale); err != nil {
+		t.Fatalf("clash Tailscale rules failed validation: %v", err)
+	}
+
+	// 4. Validate sing-box config with Tailscale inline rule_set referenced by route.rules and dns.rules.
+	singboxWithTailscale := []byte(`{
+  "dns": {
+    "servers": [
+      {"tag": "direct-dns", "type": "local"},
+      {"tag": "fakeip-dns", "type": "fakeip", "inet4_range": "198.18.0.0/15", "inet6_range": "fc00::/18"}
+    ],
+    "rules": [
+      {"rule_set": ["Tailscale"], "server": "direct-dns"},
+      {"query_type": ["A", "AAAA"], "server": "fakeip-dns"}
+    ],
+    "final": "direct-dns"
+  },
+  "outbounds": [
+    {"type": "direct", "tag": "DIRECT"},
+    {"type": "trojan", "tag": "edge", "server": "127.0.0.1", "server_port": 443, "password": "fixture-only"}
+  ],
+  "route": {
+    "rules": [
+      {"rule_set": ["Tailscale"], "outbound": "DIRECT"}
+    ],
+    "rule_set": [
+      {
+        "tag": "Tailscale",
+        "type": "inline",
+        "rules": [
+          {"domain_suffix": ["tailscale.com", "tailscale.io", "ts.net"]},
+          {"ip_cidr": ["100.64.0.0/10", "fd7a:115c:a1e0::/48"]},
+          {"port": [41641]},
+          {"source_port": [41641]},
+          {"process_name": ["tailscaled", "IPNExtension"]}
+        ]
+      }
+    ],
+    "final": "DIRECT"
+  }
+}`)
+	if err := Validate(singboxWithTailscale); err != nil {
+		t.Fatalf("sing-box Tailscale rule_set failed validation: %v", err)
 	}
 }
