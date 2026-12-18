@@ -1,0 +1,4 @@
+- The desktop app is now a fixed, compact window: it opens at just the right size, with Home and Proxies in side-by-side columns and a tighter sidebar and search palette.
+- Fixed fresh installs stuck on "service unavailable" that previously needed a manual command; it just works now.
+- Fixed the update check on Android.
+- Improved Tailscale direct and P2P connections in TUN mode, including MagicDNS domain resolution.
