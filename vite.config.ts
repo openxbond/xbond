@@ -45,6 +45,120 @@ function tailwindDevOptimize(): Plugin {
   };
 }
 
+/**
+ * 把 CSS 裡的 @layer 整層展開成普通規則（serve 的 transform 與 build 的
+ * generateBundle 各跑一次，兩端產物一致）。
+ *
+ * @layer 要 Chrome 99+ 才支持；更老的 Android WebView（國行 MIUI 機型常年
+ * 停在 9x 版）會把 layer 內的規則整段丟棄——Tailwind v4 的產物幾乎全在
+ * layer 裡，效果是界面 DOM 正常渲染但零樣式（裸列表、藍鏈接、原圖 Logo）。
+ * 展開不改變級聯結果：Tailwind 按 `@layer theme, base, components,
+ * utilities` 的聲明順序依次輸出各 layer 區塊，全部展開後相對順序即文件
+ * 順序，與 layer 優先級一致；原本不在 layer 裡的規則（@property、
+ * @font-face、keyframes）位置不動。
+ */
+function cssUnwrapLayers(): Plugin {
+  return {
+    name: "xbond:css-unwrap-layers",
+    enforce: "post",
+    transform(code, id) {
+      const [filePath] = id.split("?");
+      if (!filePath.endsWith(".css") || id.includes("/.vite/")) return null;
+      if (!code.includes("@layer")) return null;
+      return { code: unwrapCascadeLayers(code) };
+    },
+    generateBundle(_options, bundle) {
+      for (const asset of Object.values(bundle)) {
+        if (
+          asset.type === "asset" &&
+          asset.fileName.endsWith(".css") &&
+          typeof asset.source === "string" &&
+          asset.source.includes("@layer")
+        ) {
+          asset.source = unwrapCascadeLayers(asset.source);
+        }
+      }
+    },
+  };
+}
+
+/** 展開一層 @layer：順序聲明（`@layer a, b;`）整句丟棄，區塊改為其內容
+ * （遞歸處理嵌套）。掃描跳過注釋與字符串，避免誤傷內容裡的字面量。 */
+function unwrapCascadeLayers(css: string): string {
+  const n = css.length;
+  let out = "";
+  let i = 0;
+  const skipString = (from: number): number => {
+    const quote = css[from];
+    let k = from + 1;
+    while (k < n) {
+      if (css[k] === "\\") k += 2;
+      else if (css[k] === quote) return k + 1;
+      else k += 1;
+    }
+    return n;
+  };
+  const skipComment = (from: number): number => {
+    const end = css.indexOf("*/", from + 2);
+    return end === -1 ? n : end + 2;
+  };
+  while (i < n) {
+    if (css.startsWith("/*", i)) {
+      const stop = skipComment(i);
+      out += css.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    const ch = css[i]!;
+    if (ch === '"' || ch === "'") {
+      const stop = skipString(i);
+      out += css.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    if (css.startsWith("@layer", i) && /[\s{;]/.test(css[i + 6] ?? " ")) {
+      let j = i + 6;
+      while (j < n && css[j] !== "{" && css[j] !== ";") j += 1;
+      if (j >= n) {
+        out += css.slice(i);
+        break;
+      }
+      if (css[j] === ";") {
+        i = j + 1;
+        continue;
+      }
+      let depth = 0;
+      let k = j;
+      while (k < n) {
+        if (css.startsWith("/*", k)) {
+          k = skipComment(k);
+          continue;
+        }
+        const c = css[k]!;
+        if (c === '"' || c === "'") {
+          k = skipString(k);
+          continue;
+        }
+        if (c === "{") depth += 1;
+        else if (c === "}") {
+          depth -= 1;
+          if (depth === 0) {
+            k += 1;
+            break;
+          }
+        }
+        k += 1;
+      }
+      out += unwrapCascadeLayers(css.slice(j + 1, k - 1));
+      i = k;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
 export default defineConfig((env) => ({
   root: "apps/dashboard",
   define: {
@@ -56,6 +170,7 @@ export default defineConfig((env) => ({
     env.command === "serve" && react(),
     tailwindcss(),
     tailwindDevOptimize(),
+    cssUnwrapLayers(),
     env.mode !== "tauri" &&
       VitePWA({
         injectRegister: false,
