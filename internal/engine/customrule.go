@@ -10,17 +10,21 @@ import (
 
 // ParsedCustomRule is one normalized custom routing entry: a domain suffix,
 // a single IP (shown as the plain address, expanded to /32 or /128 at render
-// time) or a CIDR block. It mirrors the Cloud custom-rules value contract
-// (packages/core/custom-rules): one text box in, domain/IP/CIDR out, so the
-// desktop UI and the daemon never disagree about what a line means.
+// time), a CIDR block, or a source-IP/source-CIDR entry parsed from a pasted
+// Clash SRC-IP-CIDR/SRC-IP-CIDR6 line. It mirrors the Cloud custom-rules
+// value contract (packages/core/custom-rules): one text box in,
+// domain/IP/CIDR out, so the desktop UI and the daemon never disagree about
+// what a line means.
 type ParsedCustomRule struct {
-	Kind  string // "domain", "ip" or "cidr"
+	Kind  string // "domain", "ip", "cidr", "source-ip" or "source-cidr"
 	Value string // display/normalized value
-	CIDR  string // render-time CIDR for ip/cidr kinds
+	CIDR  string // render-time CIDR for ip/cidr/source-ip/source-cidr kinds
 	IPv6  bool
 }
 
 var domainLabelPattern = regexp.MustCompile(`^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$`)
+
+var sourceRuleLinePattern = regexp.MustCompile(`^src-ip-cidr6?\s*,\s*(.+)$`)
 
 // ParseCustomRule normalizes one user-entered line. It accepts bare domains,
 // IPs and CIDRs plus the paste shapes users actually produce (full URLs,
@@ -30,6 +34,14 @@ func ParseCustomRule(raw string) (ParsedCustomRule, bool) {
 	value := strings.ToLower(strings.TrimSpace(stripZeroWidth(raw)))
 	if value == "" {
 		return ParsedCustomRule{}, false
+	}
+
+	// 0. Source IP/CIDR from a pasted Clash SRC-IP-CIDR/SRC-IP-CIDR6 line.
+	// This must run before the destination branches, otherwise the prefix
+	// would be misread as a destination or dropped. Other Clash rule types
+	// keep their existing behavior.
+	if parsed, matched, ok := parseSourceRuleLine(value); matched {
+		return parsed, ok
 	}
 
 	// 1. CIDR: a slash whose left side is an IP literal (or something shaped
@@ -71,14 +83,55 @@ func ParseCustomRule(raw string) (ParsedCustomRule, bool) {
 	return ParsedCustomRule{}, false
 }
 
+// parseSourceRuleLine handles a pasted Clash source rule line. matched reports
+// whether the line carries the source prefix at all; when it does, a bad
+// payload fails the whole line instead of falling through to destination
+// parsing. The optional leading "- " mirrors the Clash YAML list bullet.
+func parseSourceRuleLine(value string) (parsed ParsedCustomRule, matched bool, ok bool) {
+	stripped := value
+	if strings.HasPrefix(stripped, "-") && len(stripped) > 1 {
+		if rest := strings.TrimLeft(stripped[1:], " \t\r\n"); rest != stripped[1:] {
+			stripped = rest
+		}
+	}
+	match := sourceRuleLinePattern.FindStringSubmatch(stripped)
+	if match == nil {
+		return ParsedCustomRule{}, false, false
+	}
+	payload := strings.TrimSpace(match[1])
+	if payload == "" {
+		return ParsedCustomRule{}, true, false
+	}
+	if strings.Contains(payload, "/") {
+		cidr, valid := parseCIDR(payload)
+		if !valid {
+			return ParsedCustomRule{}, true, false
+		}
+		cidr.Kind = "source-cidr"
+		return cidr, true, true
+	}
+	address, valid := parseAddress(payload)
+	if !valid {
+		return ParsedCustomRule{}, true, false
+	}
+	address.Kind = "source-ip"
+	return address, true, true
+}
+
 // normalizeCustomRule returns the stored display value for one line, or false
-// when the line is blank or invalid.
+// when the line is blank or invalid. Source entries keep their SRC-IP-CIDR
+// prefix so the destination renderer cannot lose the source dimension.
 func normalizeCustomRule(raw string) (string, bool) {
 	parsed, ok := ParseCustomRule(raw)
 	if !ok {
 		return "", false
 	}
-	return parsed.Value, true
+	switch parsed.Kind {
+	case "source-ip", "source-cidr":
+		return "SRC-IP-CIDR," + parsed.Value, true
+	default:
+		return parsed.Value, true
+	}
 }
 
 // validateDNSUpstream reports whether s is a usable DNS upstream entry: a

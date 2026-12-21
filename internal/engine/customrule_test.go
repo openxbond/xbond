@@ -76,6 +76,30 @@ func TestParseCustomRuleRejects(t *testing.T) {
 	}
 }
 
+// Vector parity with the Cloud custom-rules contract: source-ip/source-cidr
+// entries come only from pasted SRC-IP-CIDR/SRC-IP-CIDR6 lines.
+func TestParseCustomRuleSource(t *testing.T) {
+	parsed := mustParse(t, "SRC-IP-CIDR,1.2.3.4")
+	if parsed.Kind != "source-ip" || parsed.Value != "1.2.3.4" || parsed.CIDR != "1.2.3.4/32" || parsed.IPv6 {
+		t.Fatalf("unexpected source IPv4 parse: %+v", parsed)
+	}
+	parsed = mustParse(t, "- src-ip-cidr, 10.0.0.0/8")
+	if parsed.Kind != "source-cidr" || parsed.Value != "10.0.0.0/8" || parsed.CIDR != "10.0.0.0/8" || parsed.IPv6 {
+		t.Fatalf("unexpected source IPv4 CIDR parse: %+v", parsed)
+	}
+	parsed = mustParse(t, "SRC-IP-CIDR6,2001:DB8::/32")
+	if parsed.Kind != "source-cidr" || parsed.Value != "2001:db8::/32" || parsed.CIDR != "2001:db8::/32" || !parsed.IPv6 {
+		t.Fatalf("unexpected source IPv6 CIDR parse: %+v", parsed)
+	}
+	for _, raw := range []string{
+		"SRC-IP-CIDR,10.0.0.0/33",
+		"src-ip-cidr,not-an-ip",
+		"SRC-IP-CIDR6,2001:db8::/129",
+	} {
+		mustReject(t, raw)
+	}
+}
+
 func TestValidateDNSUpstream(t *testing.T) {
 	for _, upstream := range []string{
 		"1.1.1.1",

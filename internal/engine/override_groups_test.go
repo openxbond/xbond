@@ -188,6 +188,133 @@ func TestApplyOverrideGroupsSingBox(t *testing.T) {
 	}
 }
 
+// Source entries render as SRC-IP-CIDR without no-resolve and sort ahead of
+// every destination entry, while group and within-group order stay intact.
+func TestApplyOverrideSourceRulesClash(t *testing.T) {
+	override := &SubscriptionOverride{
+		Groups: []RuleGroup{
+			{Name: "Dest", Target: "DIRECT", Enabled: true, Rules: []string{"internal.example", "SRC-IP-CIDR,10.0.0.1", "10.0.0.0/8"}},
+			{Name: "Devices", Target: "policy", Enabled: true, Rules: []string{"SRC-IP-CIDR,192.168.1.50", "SRC-IP-CIDR,192.168.1.64/26", "SRC-IP-CIDR6,2001:db8::/32", "blocked.example"}},
+			{Name: "Blocked", Target: "REJECT", Enabled: true, Rules: []string{"SRC-IP-CIDR,192.168.1.99"}},
+		},
+	}
+	merged, err := ApplyOverride([]byte(groupsClashFixture), override)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]any
+	if err := yaml.Unmarshal(merged, &raw); err != nil {
+		t.Fatal(err)
+	}
+	rules, _ := raw["rules"].([]any)
+	want := []string{
+		"SRC-IP-CIDR,10.0.0.1/32,DIRECT",
+		"SRC-IP-CIDR,192.168.1.50/32,policy",
+		"SRC-IP-CIDR,192.168.1.64/26,policy",
+		"SRC-IP-CIDR,2001:db8::/32,policy",
+		"SRC-IP-CIDR,192.168.1.99/32,REJECT",
+		"DOMAIN-SUFFIX,internal.example,DIRECT",
+		"IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
+		"DOMAIN-SUFFIX,blocked.example,policy",
+		"DOMAIN-SUFFIX,example.invalid,policy",
+		"MATCH,policy",
+	}
+	if len(rules) != len(want) {
+		t.Fatalf("expected %d rules, got %v", len(want), rules)
+	}
+	for i, rule := range want {
+		if rules[i] != rule {
+			t.Fatalf("rule %d = %v, want %q (all: %v)", i, rules[i], rule, rules)
+		}
+	}
+	for _, item := range rules {
+		rule, _ := item.(string)
+		if strings.HasPrefix(rule, "SRC-IP-CIDR") && strings.Contains(rule, "no-resolve") {
+			t.Fatalf("source rule must not carry no-resolve: %q", rule)
+		}
+	}
+	if err := Validate(merged); err != nil {
+		t.Fatalf("merged config must pass the core gate: %v", err)
+	}
+}
+
+// sing-box source entries render source_ip_cidr with the same target mapping
+// as destination rules (native action or outbound) and come before all
+// destination rules.
+func TestApplyOverrideSourceRulesSingBox(t *testing.T) {
+	override := &SubscriptionOverride{
+		Groups: []RuleGroup{
+			{Name: "Dest", Target: "DIRECT", Enabled: true, Rules: []string{"internal.example", "SRC-IP-CIDR,10.0.0.1", "10.0.0.0/8"}},
+			{Name: "Devices", Target: "policy", Enabled: true, Rules: []string{"SRC-IP-CIDR,192.168.1.50", "SRC-IP-CIDR,192.168.1.64/26", "SRC-IP-CIDR6,2001:db8::/32", "blocked.example"}},
+			{Name: "Blocked", Target: "REJECT", Enabled: true, Rules: []string{"SRC-IP-CIDR,192.168.1.99"}},
+		},
+	}
+	merged, err := ApplyOverride([]byte(groupsSingBoxFixture), override)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var raw map[string]any
+	if err := json.Unmarshal(merged, &raw); err != nil {
+		t.Fatal(err)
+	}
+	route, _ := raw["route"].(map[string]any)
+	rules, _ := route["rules"].([]any)
+	if len(rules) != 9 {
+		t.Fatalf("expected 9 rules (5 source + 3 destination override + 1 fixture), got %v", rules)
+	}
+	wantSources := []struct {
+		cidr     string
+		action   string
+		outbound string
+	}{
+		{cidr: "10.0.0.1/32", action: "direct"},
+		{cidr: "192.168.1.50/32", outbound: "policy"},
+		{cidr: "192.168.1.64/26", outbound: "policy"},
+		{cidr: "2001:db8::/32", outbound: "policy"},
+		{cidr: "192.168.1.99/32", action: "reject"},
+	}
+	for i, want := range wantSources {
+		rule, _ := rules[i].(map[string]any)
+		cidrs, _ := rule["source_ip_cidr"].([]any)
+		if len(cidrs) != 1 || cidrs[0] != want.cidr {
+			t.Fatalf("rule %d must be source_ip_cidr %q: %v", i, want.cidr, rule)
+		}
+		if want.action != "" && rule["action"] != want.action {
+			t.Fatalf("rule %d action = %v, want %q", i, rule["action"], want.action)
+		}
+		if want.outbound != "" && rule["outbound"] != want.outbound {
+			t.Fatalf("rule %d outbound = %v, want %q", i, rule["outbound"], want.outbound)
+		}
+		if _, hasNoResolve := rule["no_resolve"]; hasNoResolve {
+			t.Fatalf("source rule must not carry no_resolve: %v", rule)
+		}
+	}
+	// Everything after the source block is a destination rule.
+	for i := len(wantSources); i < len(rules); i++ {
+		rule, _ := rules[i].(map[string]any)
+		if _, hasSource := rule["source_ip_cidr"]; hasSource {
+			t.Fatalf("source rule %d appears after a destination rule: %v", i, rules)
+		}
+	}
+	destinations := []map[string]any{}
+	for _, item := range rules[len(wantSources):] {
+		rule, _ := item.(map[string]any)
+		destinations = append(destinations, rule)
+	}
+	if got, _ := destinations[0]["domain_suffix"].([]any); len(got) != 1 || got[0] != "internal.example" {
+		t.Fatalf("first destination must be internal.example: %v", destinations[0])
+	}
+	if got, _ := destinations[1]["ip_cidr"].([]any); len(got) != 1 || got[0] != "10.0.0.0/8" {
+		t.Fatalf("second destination must be the CIDR: %v", destinations[1])
+	}
+	if got, _ := destinations[2]["domain_suffix"].([]any); len(got) != 1 || got[0] != "blocked.example" {
+		t.Fatalf("third destination must be blocked.example: %v", destinations[2])
+	}
+	if err := Validate(merged); err != nil {
+		t.Fatalf("merged sing-box config must pass the core gate: %v", err)
+	}
+}
+
 // A target the source does not offer fails loudly at save time.
 func TestApplyOverrideGroupMissingTarget(t *testing.T) {
 	bad := &SubscriptionOverride{
