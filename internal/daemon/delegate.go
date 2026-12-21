@@ -48,19 +48,26 @@ type delegateManager struct {
 // remoteReply is the envelope the delegation endpoints answer with.
 type remoteReply struct {
 	Ok            bool                `json:"ok"`
+	Accepted      bool                `json:"accepted,omitempty"`
 	Error         string              `json:"error,omitempty"`
 	Status        engine.EngineStatus `json:"status,omitempty"`
 	WintunMissing bool                `json:"wintunMissing,omitempty"`
+	ApplyState    string              `json:"applyState,omitempty"`
+	ApplyError    string              `json:"applyError,omitempty"`
 }
 
 const (
 	delegateStatusTTL = 3 * time.Second
 	delegateProbeTTL  = 2 * time.Second
-	// Delegated TUN apply can run cold geodata downloads, large config parsing,
-	// first-time Wintun adapter creation, port bind retries, readiness probes,
-	// and selection restore — easily exceeding 15s on Windows.
-	delegateApplyTimeout = 90 * time.Second
-	delegateStopTimeout  = 15 * time.Second
+	// The acceptance POST only waits for validation and queueing; the actual
+	// Reload runs asynchronously and is polled via remote/status up to this
+	// total budget, which still covers cold geodata downloads, large config
+	// parsing, adapter creation, bind retries, readiness probes, and selection
+	// restore.
+	delegateAcceptTimeout = 15 * time.Second
+	delegateApplyTimeout  = 90 * time.Second
+	delegatePollInterval  = time.Second
+	delegateStopTimeout   = 15 * time.Second
 )
 
 // runDelegateReconciler drives the runtime's delegation reconciliation on a
@@ -83,7 +90,8 @@ func newDelegateManager(ring *engine.RingLogger) *delegateManager {
 	return &delegateManager{
 		http: &http.Client{
 			// Per-request contexts bound each call (1.5s probe, 5s logs/rules,
-			// 15s stop, 90s apply); a client-level Timeout would clamp Apply.
+			// 15s stop, 15s apply acceptance; the background apply is polled up
+			// to 90s); a client-level Timeout would clamp polling.
 			Transport: &http.Transport{DialContext: dialPrivileged},
 		},
 		ring: ring,
@@ -101,8 +109,9 @@ func (d *delegateManager) LogRuntime(message string) {
 	d.logf("%s", message)
 }
 
-// Apply hands a derived TUN runtime config to the machine-scoped daemon and
-// waits for its core to become ready. The response's engine status is the
+// Apply hands a derived TUN runtime config to the machine-scoped daemon,
+// waits only for the acceptance reply, then polls remote status until the
+// background Reload succeeds or fails. The response's engine status is the
 // truth for "the delegated takeover is up". The saved node selections ride
 // along so the machine session's fresh core starts with the user's picks
 // instead of group defaults.
@@ -122,27 +131,94 @@ func (d *delegateManager) Apply(config []byte, selections map[string]string) (en
 		}
 		headers = map[string]string{delegatedSelectionsHeader: string(raw)}
 	}
-	var reply remoteReply
-	if err := d.post("/localapi/v0/remote/apply", config, &reply, headers, delegateApplyTimeout); err != nil {
+	deadline := time.Now().Add(delegateApplyTimeout)
+	var accepted remoteReply
+	if err := d.post("/localapi/v0/remote/apply", config, &accepted, headers, delegateAcceptTimeout); err != nil {
 		d.noteFailure(fmt.Errorf("delegate TUN takeover: %w", err))
 		return engine.EngineStatus{}, d.lastError
 	}
-	if !reply.Status.Running {
-		err := errors.New("the system service did not bring the delegated core up")
+	if !accepted.Accepted {
+		err := errors.New("the system service did not accept the delegated apply")
 		d.noteFailure(err)
 		return engine.EngineStatus{}, err
+	}
+	status, err := d.awaitDelegatedApply(accepted, deadline)
+	if err != nil {
+		d.noteFailure(fmt.Errorf("delegate TUN takeover: %w", err))
+		return engine.EngineStatus{}, d.lastError
 	}
 	d.mu.Lock()
 	d.lastConfig = append([]byte(nil), config...)
 	d.lastMeta = meta
-	d.lastStatus = reply.Status
+	d.lastStatus = status
 	d.statusAt = time.Now()
 	d.active = true
 	d.lastError = nil
 	d.errLogged = false
 	d.mu.Unlock()
 	d.logf("TUN takeover delegated to the system service (mixed %d, clash %d)", meta.MixedPort, meta.ClashPort)
-	return reply.Status, nil
+	return status, nil
+}
+
+// awaitDelegatedApply polls remote/status until the background apply reports
+// a terminal state. Timeout is a distinct error because the remote core may
+// still come up after the caller gave up — it is not a transport deadline.
+func (d *delegateManager) awaitDelegatedApply(accepted remoteReply, deadline time.Time) (engine.EngineStatus, error) {
+	current := accepted
+	for {
+		switch current.ApplyState {
+		case delegatedApplySucceeded:
+			if current.Status.Running {
+				return current.Status, nil
+			}
+			return engine.EngineStatus{}, errors.New("the system service reported the delegated apply succeeded but its core is not running")
+		case delegatedApplyFailed:
+			msg := current.ApplyError
+			if msg == "" {
+				msg = "the system service reported the delegated apply failed without detail"
+			}
+			return engine.EngineStatus{}, errors.New(msg)
+		}
+		if !time.Now().Before(deadline) {
+			return engine.EngineStatus{}, delegatedApplyTimeoutError(current.ApplyState)
+		}
+		reply, err := d.fetchRemoteReply(context.Background())
+		if err != nil {
+			// A single failed probe while the machine service is busy with
+			// the Reload must not fail the whole apply: keep polling until
+			// the deadline, then report the last probe error as the cause.
+			if !time.Now().Before(deadline) {
+				return engine.EngineStatus{}, fmt.Errorf("%w (last status probe: %v)", delegatedApplyTimeoutError(current.ApplyState), err)
+			}
+			remaining := time.Until(deadline)
+			wait := delegatePollInterval
+			if remaining < wait {
+				wait = remaining
+			}
+			time.Sleep(wait)
+			continue
+		}
+		current = reply
+		if current.ApplyState == delegatedApplySucceeded || current.ApplyState == delegatedApplyFailed {
+			continue
+		}
+		remaining := time.Until(deadline)
+		if remaining <= 0 {
+			return engine.EngineStatus{}, delegatedApplyTimeoutError(current.ApplyState)
+		}
+		wait := delegatePollInterval
+		if remaining < wait {
+			wait = remaining
+		}
+		time.Sleep(wait)
+	}
+}
+
+func delegatedApplyTimeoutError(state string) error {
+	if state == "" {
+		state = delegatedApplyIdle
+	}
+	return fmt.Errorf("delegated apply timed out after %s; remote apply state is undetermined (last state %q)", delegateApplyTimeout, state)
 }
 
 // Stop tears the delegated core down. A transport failure is still a stop
@@ -361,31 +437,39 @@ func CheckMachineService(ctx context.Context) error {
 }
 
 func (d *delegateManager) fetchStatus(ctx context.Context) (engine.EngineStatus, error) {
+	reply, err := d.fetchRemoteReply(ctx)
+	if err != nil {
+		return engine.EngineStatus{}, err
+	}
+	return reply.Status, nil
+}
+
+func (d *delegateManager) fetchRemoteReply(ctx context.Context) (remoteReply, error) {
 	ctx, cancel := context.WithTimeout(ctx, privilegedProbeTimeout())
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://xbond-system/localapi/v0/remote/status", nil)
 	if err != nil {
-		return engine.EngineStatus{}, err
+		return remoteReply{}, err
 	}
 	resp, err := d.http.Do(req)
 	if err != nil {
-		return engine.EngineStatus{}, err
+		return remoteReply{}, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return engine.EngineStatus{}, fmt.Errorf("remote status returned %d", resp.StatusCode)
+		return remoteReply{}, fmt.Errorf("remote status returned %d", resp.StatusCode)
 	}
 	var reply remoteReply
 	if err := json.NewDecoder(resp.Body).Decode(&reply); err != nil {
-		return engine.EngineStatus{}, err
+		return remoteReply{}, err
 	}
 	if !reply.Ok {
-		return engine.EngineStatus{}, fmt.Errorf("machine service rejected the status request: %s", reply.Error)
+		return remoteReply{}, fmt.Errorf("machine service rejected the status request: %s", reply.Error)
 	}
 	d.mu.Lock()
 	d.wintunMissing = reply.WintunMissing
 	d.mu.Unlock()
-	return reply.Status, nil
+	return reply, nil
 }
 
 func (d *delegateManager) post(path string, body []byte, reply *remoteReply, extraHeaders map[string]string, timeout time.Duration) error {

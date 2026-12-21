@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -107,8 +108,15 @@ func validateClash(configBytes []byte) error {
 }
 
 func validateSingBox(configJSON []byte) error {
+	// Validation creates and immediately closes a box instance; it must not
+	// touch the real cache.db (a stale or locked bbolt file would otherwise
+	// fail validation for an unrelated persistence setting).
+	validateJSON, err := disableSingBoxCache(configJSON)
+	if err != nil {
+		return fmt.Errorf("disable sing-box cache for validation: %w", err)
+	}
 	ctx := NewBoxContext()
-	options, err := singJson.UnmarshalExtendedContext[option.Options](ctx, configJSON)
+	options, err := singJson.UnmarshalExtendedContext[option.Options](ctx, validateJSON)
 	if err != nil {
 		return fmt.Errorf("failed to parse sing-box options: %w", err)
 	}
@@ -126,6 +134,33 @@ func validateSingBox(configJSON []byte) error {
 	}
 	_ = instance.Close()
 	return nil
+}
+
+// disableSingBoxCache returns a copy of a sing-box JSON configuration with
+// experimental.cache_file forced to {enabled: false}. The input bytes are
+// never mutated; cache is optional persistence and must not mask validation
+// or block a core start.
+func disableSingBoxCache(configJSON []byte) ([]byte, error) {
+	decoder := json.NewDecoder(bytes.NewReader(configJSON))
+	decoder.UseNumber()
+	var raw map[string]any
+	if err := decoder.Decode(&raw); err != nil {
+		return nil, fmt.Errorf("parse sing-box config: %w", err)
+	}
+	if raw == nil {
+		return nil, fmt.Errorf("parse sing-box config: expected a JSON object")
+	}
+	experimental, _ := raw["experimental"].(map[string]any)
+	if experimental == nil {
+		experimental = make(map[string]any)
+	}
+	experimental["cache_file"] = map[string]any{"enabled": false}
+	raw["experimental"] = experimental
+	disabled, err := json.MarshalIndent(raw, "", "  ")
+	if err != nil {
+		return nil, fmt.Errorf("marshal sing-box config with cache disabled: %w", err)
+	}
+	return disabled, nil
 }
 
 // SourcePort reports the mixed proxy port a subscription requests for
