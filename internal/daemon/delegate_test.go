@@ -24,13 +24,21 @@ import (
 // engine state, so the client contract runs against a known truth instead
 // of the real SCM and core.
 type fakeMachineSession struct {
-	mu         sync.Mutex
-	running    bool
-	config     []byte
-	applyErr   string
-	stops      int
-	applies    int
-	selections map[string]string
+	mu          sync.Mutex
+	running     bool
+	config      []byte
+	applyErr    string
+	stops       int
+	applies     int
+	selections  map[string]string
+	applyState  string
+	applyError  string
+	applyGate   <-chan struct{}
+	statusCalls int
+}
+
+func (s *fakeMachineSession) engineStatusLocked() engine.EngineStatus {
+	return engine.EngineStatus{Running: s.running, TakeoverMode: engine.ModeTun, MixedPort: 17890, ClashPort: 19090, ClashSecret: "session-secret"}
 }
 
 func (s *fakeMachineSession) mux() *http.ServeMux {
@@ -46,7 +54,6 @@ func (s *fakeMachineSession) mux() *http.ServeMux {
 			return
 		}
 		s.mu.Lock()
-		defer s.mu.Unlock()
 		s.applies++
 		s.selections = nil
 		if raw := r.Header.Get(delegatedSelectionsHeader); raw != "" {
@@ -55,25 +62,65 @@ func (s *fakeMachineSession) mux() *http.ServeMux {
 				s.selections = selections
 			}
 		}
+		s.applyError = ""
+		reply := remoteReply{
+			Ok:         true,
+			Accepted:   true,
+			ApplyState: delegatedApplyApplying,
+			Status:     engine.EngineStatus{TakeoverMode: engine.ModeTun, MixedPort: 17890, ClashPort: 19090, ClashSecret: "session-secret"},
+		}
 		if s.applyErr != "" {
-			writeJSON(w, http.StatusInternalServerError, remoteReply{Error: s.applyErr})
+			s.running = false
+			s.applyState = delegatedApplyFailed
+			s.applyError = s.applyErr
+			s.mu.Unlock()
+			writeJSON(w, http.StatusOK, reply)
 			return
 		}
-		s.running = true
 		s.config = append([]byte(nil), payload...)
-		writeJSON(w, http.StatusOK, remoteReply{Ok: true, Status: engine.EngineStatus{Running: true, TakeoverMode: engine.ModeTun, MixedPort: 17890, ClashPort: 19090, ClashSecret: "session-secret"}})
+		s.running = false
+		s.applyState = delegatedApplyApplying
+		gate := s.applyGate
+		s.mu.Unlock()
+		if gate != nil {
+			go func() {
+				<-gate
+				s.mu.Lock()
+				s.running = true
+				s.applyState = delegatedApplySucceeded
+				s.mu.Unlock()
+			}()
+		} else {
+			s.mu.Lock()
+			s.running = true
+			s.applyState = delegatedApplySucceeded
+			s.mu.Unlock()
+		}
+		writeJSON(w, http.StatusOK, reply)
 	})
 	mux.HandleFunc("/localapi/v0/remote/stop", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 		s.stops++
 		s.running = false
+		s.applyState = delegatedApplyIdle
+		s.applyError = ""
 		writeJSON(w, http.StatusOK, remoteReply{Ok: true})
 	})
 	mux.HandleFunc("/localapi/v0/remote/status", func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		writeJSON(w, http.StatusOK, remoteReply{Ok: true, Status: engine.EngineStatus{Running: s.running, TakeoverMode: engine.ModeTun, MixedPort: 17890, ClashPort: 19090, ClashSecret: "session-secret"}})
+		s.statusCalls++
+		state := s.applyState
+		if state == "" {
+			state = delegatedApplyIdle
+		}
+		writeJSON(w, http.StatusOK, remoteReply{
+			Ok:         true,
+			Status:     s.engineStatusLocked(),
+			ApplyState: state,
+			ApplyError: s.applyError,
+		})
 	})
 	return mux
 }
@@ -620,13 +667,19 @@ func TestHandleStatusDoesNotBlockDuringSlowDelegatedApply(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/localapi/v0/remote/status":
-			writeJSON(w, http.StatusOK, remoteReply{Ok: true, Status: engine.EngineStatus{}})
+			writeJSON(w, http.StatusOK, remoteReply{
+				Ok:         true,
+				Status:     engine.EngineStatus{Running: true, TakeoverMode: engine.ModeTun},
+				ApplyState: delegatedApplySucceeded,
+			})
 		case "/localapi/v0/remote/apply":
 			close(applyStarted)
 			<-releaseApply
 			writeJSON(w, http.StatusOK, remoteReply{
-				Ok:     true,
-				Status: engine.EngineStatus{Running: true, TakeoverMode: engine.ModeTun},
+				Ok:         true,
+				Accepted:   true,
+				ApplyState: delegatedApplyApplying,
+				Status:     engine.EngineStatus{TakeoverMode: engine.ModeTun},
 			})
 		default:
 			http.NotFound(w, r)
@@ -679,5 +732,68 @@ func TestHandleStatusDoesNotBlockDuringSlowDelegatedApply(t *testing.T) {
 	close(releaseApply)
 	if err := <-upDone; err != nil {
 		t.Fatalf("Up failed: %v", err)
+	}
+}
+
+func TestDelegateApplyPollsUntilSucceeded(t *testing.T) {
+	gate := make(chan struct{})
+	session := &fakeMachineSession{applyGate: gate}
+	srv := httptest.NewServer(session.mux())
+	defer srv.Close()
+	d := newTestDelegate(srv)
+
+	done := make(chan error, 1)
+	var status engine.EngineStatus
+	go func() {
+		var err error
+		status, err = d.Apply(derivedTUNConfig(t, 19090), nil)
+		done <- err
+	}()
+
+	waitFor(t, func() bool {
+		session.mu.Lock()
+		defer session.mu.Unlock()
+		return session.applies == 1 && session.applyState == delegatedApplyApplying && session.statusCalls >= 1
+	})
+	select {
+	case err := <-done:
+		t.Fatalf("Apply returned before the background apply finished: %v", err)
+	case <-time.After(150 * time.Millisecond):
+	}
+	close(gate)
+	if err := <-done; err != nil {
+		t.Fatalf("Apply failed: %v", err)
+	}
+	if !status.Running {
+		t.Fatalf("Apply did not return the remote running status: %+v", status)
+	}
+}
+
+func TestDelegateApplyPollsFailedState(t *testing.T) {
+	session := &fakeMachineSession{applyErr: "background reload exploded"}
+	srv := httptest.NewServer(session.mux())
+	defer srv.Close()
+	d := newTestDelegate(srv)
+
+	_, err := d.Apply(derivedTUNConfig(t, 19090), nil)
+	if err == nil || !strings.Contains(err.Error(), "background reload exploded") {
+		t.Fatalf("Apply did not surface the remote apply error: %v", err)
+	}
+	if d.Active() {
+		t.Fatal("failed apply marked the delegation active")
+	}
+	if session.isRunning() {
+		t.Fatal("failed apply left the remote core running")
+	}
+}
+
+func waitFor(t *testing.T, condition func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !condition() {
+		if time.Now().After(deadline) {
+			t.Fatal("condition not met before deadline")
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

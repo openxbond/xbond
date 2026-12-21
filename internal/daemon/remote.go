@@ -33,11 +33,25 @@ func (s *Server) registerRemoteRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/localapi/v0/remote/rules", s.handleRemoteRules)
 }
 
-// handleRemoteApply brings the pushed runtime config up in the machine
-// session. Re-applying is idempotent where it can be: the same config keeps
-// the running core, a changed one reloads it. Only TUN configs are admitted
-// — sysproxy and port takeover belong to the user session, where the
-// per-user proxy settings live.
+const (
+	delegatedApplyIdle      = "idle"
+	delegatedApplyApplying  = "applying"
+	delegatedApplySucceeded = "succeeded"
+	delegatedApplyFailed    = "failed"
+)
+
+// delegatedApplyRequest is one accepted apply waiting for or running in the
+// single background apply worker.
+type delegatedApplyRequest struct {
+	config     []byte
+	selections map[string]string
+	gen        uint64
+}
+
+// handleRemoteApply accepts a delegated runtime config: it validates the
+// request and wintun extraction synchronously, then runs the core Reload in
+// the background so a cold start cannot time out the delegation transport.
+// Progress and failure are published through remote/status.
 func (s *Server) handleRemoteApply(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		writeJSON(w, http.StatusMethodNotAllowed, remoteReply{Error: "method not allowed"})
@@ -69,11 +83,79 @@ func (s *Server) handleRemoteApply(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusInternalServerError, remoteReply{Error: "wintun.dll could not be extracted for the system service"})
 		return
 	}
-	if err := s.engineMgr.Reload(config, selections); err != nil {
-		writeJSON(w, http.StatusInternalServerError, remoteReply{Error: err.Error()})
-		return
+
+	req := &delegatedApplyRequest{config: config, selections: selections}
+	s.applyMu.Lock()
+	s.applyGen++
+	req.gen = s.applyGen
+	s.applyState = delegatedApplyApplying
+	s.applyError = ""
+	queued := s.applyWorker
+	if queued {
+		// Only the latest pending config matters; overwrite any older one.
+		s.applyPending = req
+	} else {
+		s.applyWorker = true
 	}
-	writeJSON(w, http.StatusOK, remoteReply{Ok: true, Status: s.engineMgr.Status()})
+	s.applyMu.Unlock()
+
+	if !queued {
+		go s.runDelegatedApply(req)
+	}
+	writeJSON(w, http.StatusOK, remoteReply{
+		Ok:         true,
+		Accepted:   true,
+		ApplyState: delegatedApplyApplying,
+		Status:     s.engineMgr.Status(),
+	})
+}
+
+// runDelegatedApply executes accepted applies one at a time. A newer apply
+// replaces the pending slot while a Reload is running; Stop increments the
+// generation and clears the pending slot so queued work cannot revive a
+// stopped service.
+func (s *Server) runDelegatedApply(req *delegatedApplyRequest) {
+	for req != nil {
+		s.applyExecMu.Lock()
+		s.applyMu.Lock()
+		valid := req.gen == s.applyGen
+		s.applyMu.Unlock()
+		var reloadErr error
+		if valid {
+			reloadErr = s.reloadRemote(req.config, req.selections)
+		}
+		s.applyExecMu.Unlock()
+
+		s.applyMu.Lock()
+		if valid && req.gen == s.applyGen {
+			if reloadErr != nil {
+				s.applyState = delegatedApplyFailed
+				s.applyError = reloadErr.Error()
+			} else {
+				s.applyState = delegatedApplySucceeded
+				s.applyError = ""
+			}
+		}
+		next := s.applyPending
+		s.applyPending = nil
+		if next != nil && next.gen != s.applyGen {
+			next = nil
+		}
+		if next == nil {
+			s.applyWorker = false
+			s.applyMu.Unlock()
+			return
+		}
+		req = next
+		s.applyMu.Unlock()
+	}
+}
+
+func (s *Server) reloadRemote(config []byte, selections map[string]string) error {
+	if s.remoteReload != nil {
+		return s.remoteReload(config, selections)
+	}
+	return s.engineMgr.Reload(config, selections)
 }
 
 func (s *Server) handleRemoteStop(w http.ResponseWriter, r *http.Request) {
@@ -81,19 +163,54 @@ func (s *Server) handleRemoteStop(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusMethodNotAllowed, remoteReply{Error: "method not allowed"})
 		return
 	}
-	if err := s.engineMgr.Stop(); err != nil {
+	s.applyMu.Lock()
+	s.applyGen++
+	stopGen := s.applyGen
+	s.applyPending = nil
+	s.applyMu.Unlock()
+
+	// Serialize with the background worker's Reload so a stop cannot
+	// interleave and leave a queued apply starting after the stop.
+	s.applyExecMu.Lock()
+	err := s.engineMgr.Stop()
+	s.applyExecMu.Unlock()
+
+	s.applyMu.Lock()
+	if err != nil {
+		if s.applyGen == stopGen {
+			s.applyState = delegatedApplyFailed
+			s.applyError = err.Error()
+		}
+		s.applyMu.Unlock()
 		writeJSON(w, http.StatusInternalServerError, remoteReply{Error: err.Error()})
 		return
 	}
+	if s.applyGen == stopGen {
+		s.applyState = delegatedApplyIdle
+		s.applyError = ""
+	}
+	s.applyMu.Unlock()
 	writeJSON(w, http.StatusOK, remoteReply{Ok: true})
 }
 
+func (s *Server) delegatedApplySnapshot() (string, string) {
+	s.applyMu.Lock()
+	defer s.applyMu.Unlock()
+	state := s.applyState
+	if state == "" {
+		state = delegatedApplyIdle
+	}
+	return state, s.applyError
+}
+
 func (s *Server) handleRemoteStatus(w http.ResponseWriter, r *http.Request) {
-	wintunMissing := !wintun.EnsureLocal()
+	state, applyErr := s.delegatedApplySnapshot()
 	writeJSON(w, http.StatusOK, remoteReply{
 		Ok:            true,
 		Status:        s.engineMgr.Status(),
-		WintunMissing: wintunMissing,
+		WintunMissing: !wintun.PresentLocal(),
+		ApplyState:    state,
+		ApplyError:    applyErr,
 	})
 }
 

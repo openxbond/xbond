@@ -45,6 +45,20 @@ type Server struct {
 	// daemons): TUN takeover applied by the machine-scoped daemon.
 	delegate *delegateManager
 
+	// Delegated apply state served over the privileged transport. applyMu
+	// guards the published state and the single-worker queue; applyExecMu
+	// serializes a background Reload against Stop so a stopped service cannot
+	// be revived by a queued apply.
+	applyMu      sync.Mutex
+	applyExecMu  sync.Mutex
+	applyState   string
+	applyError   string
+	applyGen     uint64
+	applyWorker  bool
+	applyPending *delegatedApplyRequest
+	// remoteReload is a test seam; production runs engineMgr.Reload.
+	remoteReload func(config []byte, selections map[string]string) error
+
 	// System-scope only: the machine-scoped daemon additionally serves its
 	// delegation endpoints on the privileged transport (pipe / socket).
 	systemScope  bool
