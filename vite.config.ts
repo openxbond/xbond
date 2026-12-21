@@ -116,10 +116,7 @@ function unwrapCascadeLayers(css: string): string {
       i = stop;
       continue;
     }
-    if (
-      css.startsWith("@layer", i) &&
-      /[\s{;]/.test(css[i + 6] ?? " ")
-    ) {
+    if (css.startsWith("@layer", i) && /[\s{;]/.test(css[i + 6] ?? " ")) {
       let j = i + 6;
       while (j < n && css[j] !== "{" && css[j] !== ";") j += 1;
       if (j >= n) {
