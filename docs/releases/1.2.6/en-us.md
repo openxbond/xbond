@@ -1,0 +1,3 @@
+- Fixed the app opening with a blank, unstyled interface on older Android phones.
+- More reliable on Windows: a damaged local cache no longer blocks startup, TUN takeover applies faster, and the status shown matches what is actually running.
+- Added routing by source device: with LAN sharing on and device policies set in the console, traffic from different devices can take different routes.
