@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -319,6 +320,36 @@ func isBindInUseError(err error) bool {
 		strings.Contains(msg, "only one usage of each socket address")
 }
 
+// isSingBoxCacheError reports whether a sing-box start failure came from its
+// optional cache-file service (bbolt cache.db).
+func isSingBoxCacheError(err error) bool {
+	if err == nil {
+		return false
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "cache-file") || strings.Contains(msg, "cache_file")
+}
+
+// isolateSingBoxCacheFile renames the regular cache.db file under the data
+// directory to cache.db.bad-<unix seconds>. A missing path, non-regular file,
+// or rename failure is reported but never blocks startup; the caller treats
+// cache as non-essential.
+func isolateSingBoxCacheFile() (string, error) {
+	cachePath := filepath.Join(paths.DataDir(), "cache.db")
+	info, err := os.Lstat(cachePath)
+	if err != nil {
+		return "", err
+	}
+	if !info.Mode().IsRegular() {
+		return "", fmt.Errorf("cache path %s is not a regular file", cachePath)
+	}
+	target := fmt.Sprintf("%s.bad-%d", cachePath, time.Now().Unix())
+	if err := os.Rename(cachePath, target); err != nil {
+		return "", err
+	}
+	return target, nil
+}
+
 func (m *Manager) startLocked(runtimeConfig []byte) error {
 	format, err := DetectFormat(runtimeConfig)
 	if err != nil {
@@ -341,14 +372,34 @@ func (m *Manager) startLocked(runtimeConfig []byte) error {
 	// failing the whole apply into rollback.
 	const bindRetryBudget = 8 * time.Second
 	deadline := time.Now().Add(bindRetryBudget)
+	startConfig := runtimeConfig
+	cacheDegraded := false
 	var startErr error
 	for {
-		startErr = driver.start(runtimeConfig, m)
-		if startErr == nil || !isBindInUseError(startErr) || time.Now().After(deadline) {
+		startErr = driver.start(startConfig, m)
+		if startErr == nil {
 			break
 		}
-		_ = driver.stop()
-		time.Sleep(300 * time.Millisecond)
+		if isBindInUseError(startErr) && !time.Now().After(deadline) {
+			_ = driver.stop()
+			time.Sleep(300 * time.Millisecond)
+			continue
+		}
+		if format == FormatSingBox && !cacheDegraded && isSingBoxCacheError(startErr) {
+			disabled, disableErr := disableSingBoxCache(startConfig)
+			if disableErr == nil {
+				cacheDegraded = true
+				// The bbolt cache is optional persistence: isolate the bad
+				// file and retry once with cache_file disabled so a locked or
+				// corrupt cache.db cannot take the whole connection down.
+				_, _ = isolateSingBoxCacheFile()
+				_ = driver.stop()
+				startConfig = disabled
+				m.ringLogger.Append(LogLevelWarn, "sing-box cache-file startup failed; retrying with cache_file disabled")
+				continue
+			}
+		}
+		break
 	}
 	if startErr != nil {
 		return startErr

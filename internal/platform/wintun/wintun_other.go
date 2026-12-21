@@ -9,5 +9,8 @@ func EnsureLocal() bool { return true }
 // EnsureInDir is the no-op stub for non-Windows platforms.
 func EnsureInDir(string) bool { return true }
 
+// PresentLocal is the no-op stub for non-Windows platforms.
+func PresentLocal() bool { return true }
+
 // PresentInDir is the no-op stub for non-Windows platforms.
 func PresentInDir(string) bool { return true }

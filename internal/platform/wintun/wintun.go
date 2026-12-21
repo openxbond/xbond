@@ -26,6 +26,18 @@ func EnsureLocal() bool {
 	return EnsureInDir(filepath.Dir(exe))
 }
 
+// PresentLocal reports whether wintun.dll is already present beside the
+// executable or in System32 without extracting the packaged copy. Status
+// polling uses this read-only check; extraction happens only on the apply
+// path.
+func PresentLocal() bool {
+	exe, err := os.Executable()
+	if err != nil {
+		return presentInSystem32()
+	}
+	return PresentInDir(filepath.Dir(exe))
+}
+
 // EnsureInDir extracts the packaged DLL into dir when neither dir nor
 // System32 already provides one.
 func EnsureInDir(dir string) bool {

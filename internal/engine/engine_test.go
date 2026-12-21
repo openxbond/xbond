@@ -4,16 +4,20 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
 	C "github.com/metacubex/mihomo/constant"
 	"gopkg.in/yaml.v3"
+
+	"github.com/openxbond/xbond/internal/platform/paths"
 )
 
 // sampleValidConfig is the canonical Clash subscription: a runnable mihomo
@@ -168,6 +172,136 @@ func TestValidate(t *testing.T) {
 	badDocument := []byte("{not valid")
 	if err := Validate(badDocument); err == nil {
 		t.Fatalf("expected malformed document to fail validation")
+	}
+}
+
+func TestDisableSingBoxCache(t *testing.T) {
+	original := []byte(`{
+  "outbounds": [{"type": "direct", "tag": "direct"}],
+  "log": {"level": "info", "timestamp": true},
+  "experimental": {
+    "clash_api": {"external_controller": "127.0.0.1:19090", "secret": "s"},
+    "cache_file": {"enabled": true, "store_fakeip": true},
+    "other": {"keep": 7}
+  }
+}`)
+	before := append([]byte(nil), original...)
+	disabled, err := disableSingBoxCache(original)
+	if err != nil {
+		t.Fatalf("disableSingBoxCache failed: %v", err)
+	}
+	if !bytes.Equal(original, before) {
+		t.Fatal("disableSingBoxCache mutated the input bytes")
+	}
+	got := decodeJSON(t, disabled)
+	exp, _ := got["experimental"].(map[string]any)
+	cacheFile, _ := exp["cache_file"].(map[string]any)
+	if cacheFile == nil || cacheFile["enabled"] != false {
+		t.Fatalf("cache_file was not disabled: %v", exp["cache_file"])
+	}
+	if len(cacheFile) != 1 {
+		t.Fatalf("cache_file should be only {enabled:false}, got %v", cacheFile)
+	}
+	// Other fields stay intact.
+	clashAPI, _ := exp["clash_api"].(map[string]any)
+	if clashAPI["secret"] != "s" || clashAPI["external_controller"] != "127.0.0.1:19090" {
+		t.Fatalf("clash_api changed: %v", exp["clash_api"])
+	}
+	other, _ := exp["other"].(map[string]any)
+	if other["keep"] != float64(7) {
+		t.Fatalf("unrelated experimental field changed: %v", exp["other"])
+	}
+	logObj, _ := got["log"].(map[string]any)
+	if logObj["level"] != "info" || logObj["timestamp"] != true {
+		t.Fatalf("unrelated log field changed: %v", got["log"])
+	}
+
+	noExperimental := []byte(`{"outbounds":[{"type":"direct","tag":"direct"}]}`)
+	disabled, err = disableSingBoxCache(noExperimental)
+	if err != nil {
+		t.Fatalf("config without experimental must not error: %v", err)
+	}
+	got = decodeJSON(t, disabled)
+	exp, _ = got["experimental"].(map[string]any)
+	cacheFile, _ = exp["cache_file"].(map[string]any)
+	if cacheFile == nil || cacheFile["enabled"] != false {
+		t.Fatalf("cache_file was not added disabled: %v", got["experimental"])
+	}
+}
+
+func TestValidateIgnoresBrokenCacheFile(t *testing.T) {
+	isolateCoreHome(t)
+	dataDir := paths.DataDir()
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	// A directory at cache.db makes any real bbolt open fail; validation
+	// works on a cache-disabled copy and must neither fail nor touch it.
+	cachePath := filepath.Join(dataDir, "cache.db")
+	if err := os.MkdirAll(cachePath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	config := []byte(`{
+  "outbounds": [{"type": "direct", "tag": "direct"}],
+  "experimental": {"cache_file": {"enabled": true, "store_fakeip": true}}
+}`)
+	if err := Validate(config); err != nil {
+		t.Fatalf("Validate failed because of cache_file state: %v", err)
+	}
+	info, err := os.Stat(cachePath)
+	if err != nil || !info.IsDir() {
+		t.Fatalf("Validate disturbed the cache path: info=%v err=%v", info, err)
+	}
+}
+
+func TestIsolateSingBoxCacheFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("XBOND_DATA_DIR", dir)
+	cachePath := filepath.Join(dir, "cache.db")
+	if err := os.WriteFile(cachePath, []byte("broken-cache"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	renamed, err := isolateSingBoxCacheFile()
+	if err != nil {
+		t.Fatalf("isolate regular cache.db failed: %v", err)
+	}
+	if !strings.HasPrefix(filepath.Base(renamed), "cache.db.bad-") {
+		t.Fatalf("unexpected quarantine name: %s", renamed)
+	}
+	if _, err := os.Stat(cachePath); !os.IsNotExist(err) {
+		t.Fatalf("original cache.db still present: %v", err)
+	}
+	if data, err := os.ReadFile(renamed); err != nil || string(data) != "broken-cache" {
+		t.Fatalf("quarantined cache content lost: %q, %v", data, err)
+	}
+
+	// Non-regular cache paths are left alone.
+	if err := os.Remove(renamed); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(cachePath, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := isolateSingBoxCacheFile(); err == nil {
+		t.Fatal("isolate must skip non-regular cache path")
+	}
+	if info, err := os.Stat(cachePath); err != nil || !info.IsDir() {
+		t.Fatalf("non-regular cache path was modified: info=%v err=%v", info, err)
+	}
+}
+
+func TestIsSingBoxCacheError(t *testing.T) {
+	if !isSingBoxCacheError(fmt.Errorf("failed to start box instance: initialize cache-file: timeout")) {
+		t.Fatal("cache-file error not recognized")
+	}
+	if !isSingBoxCacheError(errors.New("CACHE_FILE open failed")) {
+		t.Fatal("case-insensitive cache_file error not recognized")
+	}
+	if isSingBoxCacheError(errors.New("address already in use")) {
+		t.Fatal("unrelated error misclassified as cache error")
+	}
+	if isSingBoxCacheError(nil) {
+		t.Fatal("nil error misclassified as cache error")
 	}
 }
 
