@@ -697,6 +697,7 @@ const KO = {
         "포트를 저장하지 못했습니다. 코어를 확인한 뒤 다시 시도하세요.",
       allowLan: "LAN 연결 허용",
       allowLanDesc: "같은 LAN의 다른 기기가 이 프록시를 사용할 수 있습니다",
+      allowLanSourceRuleHint: "기기 정책은 LAN 연결을 허용해야 적용됩니다",
       sysproxyDesc:
         "브라우저처럼 시스템 설정을 따르는 앱에서 프록시를 사용합니다.",
       tunDesc: "시스템 프록시 설정을 따르지 않는 앱에서도 프록시를 사용합니다.",

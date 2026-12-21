@@ -333,12 +333,14 @@ func applyClashOverride(source []byte, override *SubscriptionOverride) ([]byte, 
 	return derived, nil
 }
 
-// renderClashRules expands every enabled group in order: domain entries ride
-// DOMAIN-SUFFIX, IP and CIDR entries ride IP-CIDR/IP-CIDR6 with no-resolve,
-// matching the sing-box ip_cidr semantics (literal destination only, no
-// pre-resolution).
+// renderClashRules expands every enabled group in order: source entries ride
+// SRC-IP-CIDR (no no-resolve, since they match the connection's origin);
+// domain entries ride DOMAIN-SUFFIX; IP and CIDR entries ride
+// IP-CIDR/IP-CIDR6 with no-resolve, matching the sing-box ip_cidr semantics
+// (literal destination only, no pre-resolution). All source entries come
+// before all destination entries, matching the Cloud device-stage ordering.
 func renderClashRules(override *SubscriptionOverride, policies map[string]bool) ([]string, error) {
-	var rendered []string
+	var sourceRules, destinationRules []string
 	for _, group := range override.Groups {
 		if !group.Enabled {
 			continue
@@ -352,20 +354,22 @@ func renderClashRules(override *SubscriptionOverride, policies map[string]bool) 
 				return nil, fmt.Errorf("rule group %q: %q is not a domain, IP address or CIDR", group.Name, value)
 			}
 			switch parsed.Kind {
+			case "source-ip", "source-cidr":
+				sourceRules = append(sourceRules, "SRC-IP-CIDR,"+parsed.CIDR+","+group.Target)
 			case "domain":
-				rendered = append(rendered, "DOMAIN-SUFFIX,"+parsed.Value+","+group.Target)
+				destinationRules = append(destinationRules, "DOMAIN-SUFFIX,"+parsed.Value+","+group.Target)
 			case "ip", "cidr":
 				keyword := "IP-CIDR"
 				if parsed.IPv6 {
 					keyword = "IP-CIDR6"
 				}
-				rendered = append(rendered, keyword+","+parsed.CIDR+","+group.Target+",no-resolve")
+				destinationRules = append(destinationRules, keyword+","+parsed.CIDR+","+group.Target+",no-resolve")
 			default:
 				return nil, fmt.Errorf("rule group %q: %q is not a domain, IP address or CIDR", group.Name, value)
 			}
 		}
 	}
-	return rendered, nil
+	return append(sourceRules, destinationRules...), nil
 }
 
 // applyClashDNSUpstreams points the source's resolution at the override
@@ -477,8 +481,10 @@ func applySingBoxOverride(source []byte, override *SubscriptionOverride) ([]byte
 // renderSingBoxRules expands every enabled group in order. DIRECT and REJECT
 // ride the native actions so they never depend on a subscription shipping a
 // matching outbound; every other target must name an existing outbound.
+// Source entries ride source_ip_cidr and precede every destination rule,
+// matching the Cloud device-stage ordering.
 func renderSingBoxRules(override *SubscriptionOverride, outboundTags map[string]bool) ([]any, error) {
-	var rendered []any
+	var sourceRules, destinationRules []any
 	for _, group := range override.Groups {
 		if !group.Enabled {
 			continue
@@ -500,7 +506,11 @@ func renderSingBoxRules(override *SubscriptionOverride, outboundTags map[string]
 				return nil, fmt.Errorf("rule group %q: %q is not a domain, IP address or CIDR", group.Name, value)
 			}
 			rule := map[string]any{}
+			isSource := false
 			switch parsed.Kind {
+			case "source-ip", "source-cidr":
+				rule["source_ip_cidr"] = []any{parsed.CIDR}
+				isSource = true
 			case "domain":
 				rule["domain_suffix"] = []any{parsed.Value}
 			case "ip", "cidr":
@@ -513,10 +523,14 @@ func renderSingBoxRules(override *SubscriptionOverride, outboundTags map[string]
 			} else {
 				rule["outbound"] = group.Target
 			}
-			rendered = append(rendered, rule)
+			if isSource {
+				sourceRules = append(sourceRules, rule)
+			} else {
+				destinationRules = append(destinationRules, rule)
+			}
 		}
 	}
-	return rendered, nil
+	return append(sourceRules, destinationRules...), nil
 }
 
 // applySingBoxDNSUpstreams appends the override nameservers as dns-custom-N

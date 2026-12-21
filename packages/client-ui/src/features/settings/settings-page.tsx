@@ -1,4 +1,5 @@
 import { validPort } from "@xbond/client/controller";
+import type { SubscriptionOverride } from "@xbond/client/localapi";
 import type { Snapshot } from "@xbond/client/request";
 import { useAtom } from "jotai";
 import {
@@ -23,6 +24,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { toast } from "sonner";
+import useSWR from "swr";
 
 import { Header } from "@/components/page-header";
 import { SegmentedControl } from "@/components/segmented-control";
@@ -87,6 +89,19 @@ import {
 } from "./proxy-terminal-command";
 
 type TerminalFormat = ProxyTerminalFormat;
+
+const sourceRuleLinePattern = /^\s*(?:-\s+)?src-ip-cidr6?\s*,/i;
+
+function hasSourceRuleInConfig(text: string): boolean {
+  return (
+    text.includes("source_ip_cidr") ||
+    text.split(/\r?\n/).some((line) => sourceRuleLinePattern.test(line))
+  );
+}
+
+function isSourceRuleEntry(rule: string): boolean {
+  return sourceRuleLinePattern.test(rule.trim());
+}
 
 interface SettingRowProps {
   title: string;
@@ -178,7 +193,7 @@ export default function Settings() {
   const client = useClient();
   const version = useVersion();
   const { general, update } = useGeneral();
-  const { hasLocalAPI, isLocalTarget, status, setMode, refresh } =
+  const { hasLocalAPI, isLocalTarget, status, setMode, refresh, daemonClient } =
     useLocalAPI();
   const { data: profile, set: setProfile } = useConfig();
 
@@ -356,6 +371,29 @@ export default function Settings() {
   }
 
   const fixedDeployment = isLocalTarget && Boolean(status?.container);
+  const allowLanEnabled = status?.preferences.allowLan ?? general.allowLan;
+  const activeSubId = status?.activeSub?.id;
+  const sourceRules = useSWR(
+    hasLocalAPI && daemonClient && activeSubId
+      ? ["/localapi/v0/source-rules", daemonClient, activeSubId]
+      : null,
+    async () => {
+      if (!daemonClient || !activeSubId) return false;
+      const [source, override] = await Promise.all([
+        daemonClient.getSubSource(activeSubId).catch(() => ""),
+        daemonClient
+          .getSubOverride(activeSubId)
+          .catch((): SubscriptionOverride => ({})),
+      ]);
+      if (hasSourceRuleInConfig(source)) return true;
+      return (override.groups ?? []).some(
+        (group) =>
+          group.enabled !== false &&
+          group.rules.some((rule) => isSourceRuleEntry(rule)),
+      );
+    },
+  );
+  const showSourceLanHint = Boolean(sourceRules.data) && !allowLanEnabled;
   const currentPort =
     port || String(status?.preferences.mixedPort ?? general.mixedPort ?? "");
   const mixedPort = status?.preferences.mixedPort || general.mixedPort || 7890;
@@ -866,11 +904,23 @@ export default function Settings() {
           {/* Allow LAN */}
           <SettingRow
             title={t("takeover.allowLan")}
-            description={t("takeover.allowLanDesc")}
+            description={
+              <>
+                {t("takeover.allowLanDesc")}
+                {showSourceLanHint && (
+                  <span
+                    role="status"
+                    className="mt-0.5 block text-warning-text"
+                  >
+                    {t("takeover.allowLanSourceRuleHint")}
+                  </span>
+                )}
+              </>
+            }
           >
             <Switch
               aria-label={t("takeover.allowLan")}
-              checked={status?.preferences.allowLan ?? general.allowLan}
+              checked={allowLanEnabled}
               disabled={
                 pending ||
                 fixedDeployment ||

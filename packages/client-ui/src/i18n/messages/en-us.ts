@@ -707,6 +707,8 @@ const EN = {
       portSaveFailed: "Could not save the port. Check the core and retry.",
       allowLan: "Allow LAN connections",
       allowLanDesc: "Other devices on the LAN can use this proxy",
+      allowLanSourceRuleHint:
+        "Device policies take effect only when LAN connections are enabled",
       sysproxyDesc:
         "Use the proxy in browsers and apps that follow system settings.",
       tunDesc: "Use the proxy in apps that ignore system proxy settings, too.",

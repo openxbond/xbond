@@ -676,6 +676,7 @@ const CN = {
       portSaveFailed: "未能保存端口；请检查核心后重试。",
       allowLan: "允许局域网连接",
       allowLanDesc: "同一局域网内的设备可使用本机代理",
+      allowLanSourceRuleHint: "设备策略需开启局域网共享才生效",
       sysproxyDesc: "让浏览器等跟随系统代理设置的应用使用代理。",
       tunDesc: "让不跟随系统代理设置的应用也能使用代理。",
       tunPrivilegeRequired: "需要系统服务与管理员权限",

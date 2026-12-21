@@ -676,6 +676,7 @@ const HK = {
       portSaveFailed: "未能儲存連接埠；請檢查核心後重試。",
       allowLan: "允許區域網絡連線",
       allowLanDesc: "同一區域網絡內的裝置可使用本機代理",
+      allowLanSourceRuleHint: "裝置策略需開啟區域網絡共享才生效",
       sysproxyDesc: "讓瀏覽器等跟隨系統代理設定的應用程式使用代理。",
       tunDesc: "讓不跟隨系統代理設定的應用程式也能使用代理。",
       tunPrivilegeRequired: "需要系統服務與管理員權限",
