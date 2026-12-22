@@ -43,6 +43,9 @@ function FileField({
 }) {
   const inputRef = React.useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = React.useState(false);
+  // 原 has-[input:focus-visible] 的外框：sr-only input 拿到鍵盤焦點時掛到
+  // label 上，改由 input 的 focus 事件按 :focus-visible 判定（滑鼠點按不亮）。
+  const [focusRing, setFocusRing] = React.useState(false);
   const extensions = React.useMemo(
     () =>
       accept
@@ -75,8 +78,9 @@ function FileField({
       className={cn(
         "field-glass group/file relative flex w-full cursor-pointer items-center gap-3 rounded-control px-3.5 py-2.5 max-md:gap-3.5 max-md:min-h-14 max-md:px-4 max-md:py-3 min-h-11 transition-colors",
         "hover:border-muted-foreground active:bg-inset",
-        "has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-3 has-[input:focus-visible]:outline-ring",
-        "has-[input:disabled]:pointer-events-none has-[input:disabled]:opacity-50",
+        focusRing && "outline-2 outline-offset-3 outline-ring",
+        // 原 has-[input:disabled]：disabled 本來就是本元件的 prop，直接掛。
+        disabled && "pointer-events-none opacity-50",
         selected && "border-brand/40 bg-card ring-1 ring-brand/35",
         dragging && "border-brand/60 bg-inset/60 ring-1 ring-brand/45",
         className,
@@ -98,6 +102,10 @@ function FileField({
         disabled={disabled}
         aria-label={labelAction}
         className="sr-only"
+        onFocus={(event) => {
+          setFocusRing(event.currentTarget.matches(":focus-visible"));
+        }}
+        onBlur={() => setFocusRing(false)}
         onChange={(event) => {
           // 取消選擇器時不回調，保留原值
           const file = event.target.files?.[0];

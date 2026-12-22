@@ -2,7 +2,7 @@ import { AlertDialog as AlertDialogPrimitive } from "radix-ui";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
+import { cn, hasDirectChild } from "@/lib/utils";
 
 function AlertDialog({
   ...props
@@ -67,17 +67,33 @@ function AlertDialogContent({
 
 function AlertDialogHeader({
   className,
+  children,
   ...props
 }: React.ComponentProps<"div">) {
+  // 原 has-data-[slot=alert-dialog-media] 整組：有 AlertDialogMedia 直接子
+  // 元素時換行列模板，改渲染時探測並落 data-has-media，Title 的欄位定位
+  // 改讀這個屬性（見 AlertDialogTitle）。
+  const hasMedia = hasDirectChild(
+    children,
+    AlertDialogMedia,
+    "alert-dialog-media",
+  );
   return (
     <div
       data-slot="alert-dialog-header"
+      data-has-media={hasMedia || undefined}
       className={cn(
-        "grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center has-data-[slot=alert-dialog-media]:grid-rows-[auto_auto_1fr] has-data-[slot=alert-dialog-media]:gap-x-6 sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-start sm:group-data-[size=default]/alert-dialog-content:has-data-[slot=alert-dialog-media]:grid-rows-[auto_1fr]",
+        "group/alert-dialog-header grid grid-rows-[auto_1fr] place-items-center gap-1.5 text-center",
+        hasMedia && "grid-rows-[auto_auto_1fr] gap-x-6",
+        "sm:group-data-[size=default]/alert-dialog-content:place-items-start sm:group-data-[size=default]/alert-dialog-content:text-start",
+        hasMedia &&
+          "sm:group-data-[size=default]/alert-dialog-content:grid-rows-[auto_1fr]",
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </div>
   );
 }
 
@@ -105,7 +121,7 @@ function AlertDialogTitle({
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
       className={cn(
-        "text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2",
+        "text-lg font-semibold sm:group-data-[size=default]/alert-dialog-content:group-data-[has-media=true]/alert-dialog-header:col-start-2",
         className,
       )}
       {...props}

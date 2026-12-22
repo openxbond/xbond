@@ -159,11 +159,131 @@ function unwrapCascadeLayers(css: string): string {
   return out;
 }
 
+/**
+ * 為動態視口單位（dvh/dvw 等）補一條經典單位（vh/vw）的回退聲明，插在
+ * 原聲明之前：支持 dvh 的引擎照樣用後面的原聲明，不支持的（Chrome 108
+ * 以前，含 96 地板的目標 WebView）整條丟棄原聲明、落到回退值。Lightning
+ * CSS 的 targets 不處理視口單位（實測 1.33 原樣保留），故在 bundle 階段
+ * 補。只處理最內層規則塊（聲明所在處），跳過字符串與注釋。
+ */
+function cssViewportUnitFallbacks(): Plugin {
+  return {
+    name: "xbond:css-viewport-unit-fallbacks",
+    enforce: "post",
+    apply: "build",
+    generateBundle(_options, bundle) {
+      for (const asset of Object.values(bundle)) {
+        if (
+          asset.type === "asset" &&
+          asset.fileName.endsWith(".css") &&
+          typeof asset.source === "string" &&
+          /[dsl]v[hw]/.test(asset.source)
+        ) {
+          asset.source = addViewportUnitFallbacks(asset.source);
+        }
+      }
+    },
+  };
+}
+
+function addViewportUnitFallbacks(css: string): string {
+  const n = css.length;
+  let out = "";
+  let i = 0;
+  // 括號棧：記錄每個 { 的位置與其內是否出現過嵌套 {
+  const stack: { start: number; nested: boolean }[] = [];
+  const skipString = (from: number): number => {
+    const quote = css[from];
+    let k = from + 1;
+    while (k < n) {
+      if (css[k] === "\\") k += 2;
+      else if (css[k] === quote) return k + 1;
+      else k += 1;
+    }
+    return n;
+  };
+  const skipComment = (from: number): number => {
+    const end = css.indexOf("*/", from + 2);
+    return end === -1 ? n : end + 2;
+  };
+  while (i < n) {
+    if (css.startsWith("/*", i)) {
+      const stop = skipComment(i);
+      out += css.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    const ch = css[i]!;
+    if (ch === '"' || ch === "'") {
+      const stop = skipString(i);
+      out += css.slice(i, stop);
+      i = stop;
+      continue;
+    }
+    if (ch === "{") {
+      if (stack.length > 0) stack[stack.length - 1]!.nested = true;
+      stack.push({ start: out.length, nested: false });
+      out += ch;
+      i += 1;
+      continue;
+    }
+    if (ch === "}" && stack.length > 0) {
+      const frame = stack.pop()!;
+      if (!frame.nested) {
+        const body = out.slice(frame.start + 1);
+        out = out.slice(0, frame.start + 1) + withUnitFallbacks(body);
+      }
+      out += ch;
+      i += 1;
+      continue;
+    }
+    out += ch;
+    i += 1;
+  }
+  return out;
+}
+
+/** 把一塊聲明文本裡帶 dvh/dvw/svh/svw/lvh/lvw 的聲明各複製一份單位換成
+ * vh/vw 的回退，排在原聲明之前。 */
+function withUnitFallbacks(body: string): string {
+  if (!/[dsl]v[hw]/.test(body)) return body;
+  return body
+    .split(";")
+    .map((decl) => {
+      const colon = decl.indexOf(":");
+      if (colon === -1) return decl;
+      const prop = decl.slice(0, colon);
+      const value = decl.slice(colon + 1);
+      if (!/^[a-zA-Z-][a-zA-Z0-9-]*$/.test(prop.trim())) return decl;
+      if (!/[dsl]v[hw]/.test(value)) return decl;
+      const fallbackValue = value.replace(/(\d)([dsl])v([hw])/g, "$1v$3");
+      if (fallbackValue === value) return decl;
+      return `${prop}:${fallbackValue};${decl}`;
+    })
+    .join(";");
+}
+
 export default defineConfig((env) => ({
   root: "apps/dashboard",
   define: {
     __APP_VERSION__: JSON.stringify(process.env.XBOND_VERSION || pkg.version),
   },
+  // Web 建置（dist/web，Android 殼與 PWA 共用）的引擎地板釘在 Chrome 96：
+  // 國行 Android 機型的系統 WebView 常年停在 9x 版，範圍媒體查詢要
+  // Chrome 104、dvh 要 108、oklch/color-mix 要 111，96 上整段失效——
+  // 媒體查詢全滅時桌面側邊欄常駐手機、內容列被擠成逐字豎排（#44 只補了
+  // @layer）。build 時以 Lightning CSS targets 把 CSS 降級到 chrome 96
+  // （範圍查詢改寫成經典 min/max、dvh 與現代色函數帶回退），JS target
+  // 同步釘住。桌面（tauri 模式）沿用自己的地板，不走這條；serve 不套用，
+  // dev 的 Tailwind 產物一致性由 tailwindDevOptimize 另外負責。
+  ...(env.command === "build" && env.mode !== "tauri"
+    ? {
+        css: {
+          transformer: "lightningcss" as const,
+          lightningcss: { targets: { chrome: 96 << 16 } },
+        },
+      }
+    : {}),
   plugins: [
     // jotai 3 dropped its babel plugin packages; dev-only debug labels are
     // not worth a separate jotai-babel setup.
@@ -171,6 +291,8 @@ export default defineConfig((env) => ({
     tailwindcss(),
     tailwindDevOptimize(),
     cssUnwrapLayers(),
+    // 視口單位回退只給 web 建置（見上方 css 地板註解）；桌面有自己的地板。
+    env.mode !== "tauri" && cssViewportUnitFallbacks(),
     env.mode !== "tauri" &&
       VitePWA({
         injectRegister: false,
@@ -245,7 +367,9 @@ export default defineConfig((env) => ({
             // end-0 右錨定因此失效）。safari16.4 起邏輯屬性與 :dir() 原生
             // 支持，無需降級，產物與 dev 一致。
             "safari16.4"
-        : undefined,
+        : // Web 地板（見上方 css 註解）：JS 語法同釘 chrome96，防預設值
+          // 日後上移把 9x WebView 擋在解析階段。
+          "chrome96",
     sourcemap: false,
     reportCompressedSize: false,
     rollupOptions: {
