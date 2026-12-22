@@ -1,6 +1,6 @@
 import * as React from "react";
 
-import { cn } from "@/lib/utils";
+import { cn, hasDirectChild } from "@/lib/utils";
 
 function Card({ className, ...props }: React.ComponentProps<"div">) {
   return (
@@ -17,16 +17,26 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
+function CardHeader({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"div">) {
+  // 原先靠 :has 在有 CardAction 直接子元素時把標題列改兩欄，改渲染時
+  // 探測。標題列原帶的容器標記在倉內沒有任何查詢引用，隨容器查詢一併退場。
+  const hasAction = hasDirectChild(children, CardAction, "card-action");
   return (
     <div
       data-slot="card-header"
       className={cn(
-        "@container/card-header grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 has-data-[slot=card-action]:grid-cols-[1fr_auto] [.border-b]:pb-5",
+        "grid auto-rows-min grid-rows-[auto_auto] items-start gap-2 [.border-b]:pb-5",
+        hasAction && "grid-cols-[1fr_auto]",
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </div>
   );
 }
 

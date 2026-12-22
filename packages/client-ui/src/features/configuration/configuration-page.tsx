@@ -33,6 +33,104 @@ import ImportConfig from "./subscriptions/import-profile-form";
 import SubscriptionDetail from "./subscriptions/subscription-details";
 import { useSubscriptions } from "./subscriptions/use-subscriptions";
 
+/**
+ * 資源列表行。鍵盤焦點的外框原靠 CSS :has(:focus-visible) 掛回整行，
+ * Chrome 96 地板不支援 :has，改由本元件追蹤行內焦點是否為鍵盤焦點
+ * （:focus-visible 判定），落 is-keyboard-focus class（見 configuration.css）。
+ */
+function ResourceRow({
+  id,
+  title,
+  subtitle,
+  kind,
+  isSelected,
+  isActive,
+  canActivate,
+  onActivate,
+  activationBusy,
+  viewingLabel,
+  quickActivateLabel,
+  onChoose,
+}: {
+  id: string;
+  title: string;
+  subtitle: string;
+  kind: Parameters<typeof ResourceIcon>[0]["kind"];
+  isSelected: boolean;
+  isActive?: boolean;
+  canActivate?: boolean;
+  onActivate?: () => void | Promise<void>;
+  activationBusy: boolean;
+  viewingLabel: string;
+  quickActivateLabel: string;
+  onChoose: (id: string) => void;
+}) {
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
+  return (
+    <div
+      className={cn(
+        "config-resource group",
+        isSelected && "is-selected",
+        keyboardFocus && "is-keyboard-focus",
+      )}
+      aria-current={isSelected ? "true" : undefined}
+      onFocusCapture={(event) => {
+        if ((event.target as HTMLElement).matches(":focus-visible")) {
+          setKeyboardFocus(true);
+        }
+      }}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setKeyboardFocus(false);
+        }
+      }}
+    >
+      <button
+        type="button"
+        className="flex min-w-0 max-md:min-h-11 flex-1 items-center gap-3 border-none bg-transparent p-0 text-start cursor-pointer outline-none"
+        onClick={() => onChoose(id)}
+      >
+        <ResourceIcon
+          kind={kind}
+          className="size-8.5 shrink-0 rounded-xl shadow-2xs"
+        />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium leading-snug">
+            {title}
+          </span>
+          <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
+            <span className="truncate">{subtitle}</span>
+            {isActive && (
+              <span
+                title={viewingLabel}
+                aria-label={viewingLabel}
+                className="inline-flex shrink-0 items-center text-brand-strong"
+              >
+                <Check className="size-3" strokeWidth={2.4} />
+              </span>
+            )}
+          </span>
+        </span>
+      </button>
+      {!isActive && canActivate && onActivate && (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          className="h-6.5 shrink-0 px-2 text-footnote font-medium text-brand-text transition-[color,background-color,opacity] duration-150 hover:text-brand-text hover:bg-inset border border-brand/20 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
+          disabled={activationBusy}
+          onClick={(e) => {
+            e.stopPropagation();
+            void onActivate();
+          }}
+        >
+          {quickActivateLabel}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 export default function Config() {
   const isMobile = useIsMobile();
   const { t } = useTranslation("configuration");
@@ -155,56 +253,22 @@ export default function Config() {
       onActivate?: () => void | Promise<void>;
     },
   ) {
-    const isSelected = selected === id;
     return (
-      <div
+      <ResourceRow
         key={id}
-        className={cn("config-resource group", isSelected && "is-selected")}
-        aria-current={isSelected ? "true" : undefined}
-      >
-        <button
-          type="button"
-          className="flex min-w-0 max-md:min-h-11 flex-1 items-center gap-3 border-none bg-transparent p-0 text-start cursor-pointer outline-none"
-          onClick={() => choose(id)}
-        >
-          <ResourceIcon
-            kind={kind}
-            className="size-8.5 shrink-0 rounded-xl shadow-2xs"
-          />
-          <span className="min-w-0 flex-1">
-            <span className="block truncate font-medium leading-snug">
-              {title}
-            </span>
-            <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-              <span className="truncate">{subtitle}</span>
-              {options?.isActive && (
-                <span
-                  title={t("viewing")}
-                  aria-label={t("viewing")}
-                  className="inline-flex shrink-0 items-center text-brand-strong"
-                >
-                  <Check className="size-3" strokeWidth={2.4} />
-                </span>
-              )}
-            </span>
-          </span>
-        </button>
-        {!options?.isActive && options?.canActivate && options?.onActivate && (
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-6.5 shrink-0 px-2 text-footnote font-medium text-brand-text transition-[color,background-color,opacity] duration-150 hover:text-brand-text hover:bg-inset border border-brand/20 pointer-fine:opacity-0 pointer-fine:group-hover:opacity-100 pointer-fine:focus-visible:opacity-100"
-            disabled={activating !== null}
-            onClick={(e) => {
-              e.stopPropagation();
-              void options.onActivate!();
-            }}
-          >
-            {t("quickActivate")}
-          </Button>
-        )}
-      </div>
+        id={id}
+        title={title}
+        subtitle={subtitle}
+        kind={kind}
+        isSelected={selected === id}
+        isActive={options?.isActive}
+        canActivate={options?.canActivate}
+        onActivate={options?.onActivate}
+        activationBusy={activating !== null}
+        viewingLabel={t("viewing")}
+        quickActivateLabel={t("quickActivate")}
+        onChoose={choose}
+      />
     );
   }
   function group(

@@ -1,21 +1,28 @@
 import { cva, type VariantProps } from "class-variance-authority";
-import { useMemo } from "react";
+import * as React from "react";
 
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import { cn } from "@/lib/utils";
+import { cn, hasDirectChild } from "@/lib/utils";
 
-function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
+function FieldSet({
+  className,
+  children,
+  ...props
+}: React.ComponentProps<"fieldset">) {
+  // 原先靠 :has 子元素選擇器在組別在場時收窄間距，改渲染時探測
+  // （:has 地板退場，見 lib/utils 的 hasDirectChild）。
+  const hasGroup =
+    hasDirectChild(children, null, "checkbox-group") ||
+    hasDirectChild(children, null, "radio-group");
   return (
     <fieldset
       data-slot="field-set"
-      className={cn(
-        "flex flex-col gap-6",
-        "has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
-        className,
-      )}
+      className={cn("flex flex-col gap-6", hasGroup && "gap-3", className)}
       {...props}
-    />
+    >
+      {children}
+    </fieldset>
   );
 }
 
@@ -44,7 +51,7 @@ function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="field-group"
       className={cn(
-        "group/field-group @container/field-group flex w-full flex-col gap-7 data-[slot=checkbox-group]:gap-3 [&>[data-slot=field-group]]:gap-4",
+        "group/field-group flex w-full flex-col gap-7 data-[slot=checkbox-group]:gap-3 [&>[data-slot=field-group]]:gap-4",
         className,
       )}
       {...props}
@@ -61,12 +68,13 @@ const fieldVariants = cva(
         horizontal: [
           "flex-row items-center",
           "[&>[data-slot=field-label]]:flex-auto",
-          "has-[>[data-slot=field-content]]:items-start has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
         ],
+        // 原 responsive 走容器查詢（以 FieldGroup 為容器、28rem 閾值）：
+        // 容器查詢同 :has 一起在 Chrome 96 地板退場，改 md 媒體查詢
+        // （48rem 視口寬）；手機與桌面表單兩端行為一致，中間帶以視口為準。
         responsive: [
-          "flex-col @md/field-group:flex-row @md/field-group:items-center [&>*]:w-full @md/field-group:[&>*]:w-auto [&>.sr-only]:w-auto",
-          "@md/field-group:[&>[data-slot=field-label]]:flex-auto",
-          "@md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
+          "flex-col md:flex-row md:items-center [&>*]:w-full md:[&>*]:w-auto [&>.sr-only]:w-auto",
+          "md:[&>[data-slot=field-label]]:flex-auto",
         ],
       },
     },
@@ -79,16 +87,32 @@ const fieldVariants = cva(
 function Field({
   className,
   orientation = "vertical",
+  children,
   ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+  // 原 has-[>[data-slot=field-content]] 的兩條：直接子元素有 FieldContent
+  // 時改頂端對齊，並給 checkbox/radio 補 1px 上距（responsive 版同理，
+  // 斷點隨上方改成 md 媒體查詢）。
+  const hasContent = hasDirectChild(children, FieldContent, "field-content");
   return (
     <div
       role="group"
       data-slot="field"
       data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
+      className={cn(
+        fieldVariants({ orientation }),
+        hasContent &&
+          orientation === "horizontal" &&
+          "items-start [&>[role=checkbox],[role=radio]]:mt-px",
+        hasContent &&
+          orientation === "responsive" &&
+          "md:items-start md:[&>[role=checkbox],[role=radio]]:mt-px",
+        className,
+      )}
       {...props}
-    />
+    >
+      {children}
+    </div>
   );
 }
 
@@ -107,19 +131,28 @@ function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
 
 function FieldLabel({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof Label>) {
+  // 原 has-[>[data-slot=field]] 整組：label 直接包住一個 Field 時改卡片式
+  // （全寬、直排、圓角、邊框；Field 本人由下方 [&>*] 規則拿 p-4），改渲染
+  // 時探測。原 has-data-[state=checked] 的選中高亮看的是後代的執行期狀態，
+  // 無 :has 無法等價表達，且倉內沒有 label 包 Field 的用法，隨 :has 一併
+  // 退場。
+  const wrapsField = hasDirectChild(children, Field, "field");
   return (
     <Label
       data-slot="field-label"
       className={cn(
         "group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50",
-        "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col has-[>[data-slot=field]]:rounded-md has-[>[data-slot=field]]:border [&>*]:data-[slot=field]:p-4",
-        "has-data-[state=checked]:border-primary has-data-[state=checked]:bg-primary/5",
+        wrapsField && "w-full flex-col rounded-md border",
+        "[&>*]:data-[slot=field]:p-4",
         className,
       )}
       {...props}
-    />
+    >
+      {children}
+    </Label>
   );
 }
 
@@ -141,7 +174,7 @@ function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
     <p
       data-slot="field-description"
       className={cn(
-        "text-sm leading-normal font-normal text-muted-foreground group-has-[[data-orientation=horizontal]]/field:text-balance",
+        "text-sm leading-normal font-normal text-muted-foreground group-data-[orientation=horizontal]/field:text-balance",
         "last:mt-0 nth-last-2:-mt-1 [[data-variant=legend]+&]:-mt-1.5",
         "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-brand-text",
         className,
@@ -189,7 +222,7 @@ function FieldError({
 }: React.ComponentProps<"div"> & {
   errors?: Array<{ message?: string } | undefined>;
 }) {
-  const content = useMemo(() => {
+  const content = React.useMemo(() => {
     if (children) {
       return children;
     }
