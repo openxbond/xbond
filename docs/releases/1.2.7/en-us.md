@@ -1,0 +1,2 @@
+- Fixed the broken page layout on older Android phones: pages such as routing and settings display correctly again.
+- No changes on other platforms.
