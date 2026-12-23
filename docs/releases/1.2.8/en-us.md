@@ -1,0 +1,2 @@
+- Fixed incorrect colors for announcements, error messages and similar notices on older Android phones.
+- No changes on other platforms.
