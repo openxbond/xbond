@@ -125,6 +125,11 @@ function releaseNoteFiles(
   return notes.length ? notes : undefined;
 }
 
+// gh API responses captured into memory can exceed Node's default 1 MiB
+// child-process buffer (the full release list already does); give the
+// capture calls explicit headroom instead of dying with ENOBUFS.
+const GH_OUTPUT_MAX_BUFFER = 64 * 1024 * 1024;
+
 function releases(): Release[] {
   return JSON.parse(
     execFileSync(
@@ -135,7 +140,7 @@ function releases(): Release[] {
         "--slurp",
         `repos/${repository}/releases?per_page=100`,
       ],
-      { encoding: "utf8" },
+      { encoding: "utf8", maxBuffer: GH_OUTPUT_MAX_BUFFER },
     ),
   ).flat();
 }
@@ -354,7 +359,7 @@ function requireArtifact(runId: string, name: string) {
         "api",
         `repos/${repository}/actions/runs/${runId}/artifacts?per_page=100`,
       ],
-      { encoding: "utf8" },
+      { encoding: "utf8", maxBuffer: GH_OUTPUT_MAX_BUFFER },
     ),
   ) as { artifacts: { name: string; expired: boolean }[] };
   const artifact = list.artifacts.find((entry) => entry.name === name);
