@@ -601,6 +601,10 @@ func TestDeriveMobileRuntimeConfig(t *testing.T) {
 	if raw["external-controller"] != "127.0.0.1:19090" {
 		t.Errorf("expected loopback controller, got %v", raw["external-controller"])
 	}
+	clashDNS, _ := raw["dns"].(map[string]any)
+	if clashDNS["fake-ip-range"] != "198.19.0.1/16" {
+		t.Errorf("expected shifted clash fake-ip-range 198.19.0.1/16, got %v", clashDNS["fake-ip-range"])
+	}
 
 	// sing-box source.
 	derivedSingBox, err := DeriveMobileRuntimeConfig(sampleSingBoxConfig(), 43, RoutingRule, 19091, "secret")
@@ -623,6 +627,134 @@ func TestDeriveMobileRuntimeConfig(t *testing.T) {
 	}
 	if tunInbound["auto_route"] != false {
 		t.Errorf("routing must stay platform-owned on mobile: %v", tunInbound)
+	}
+	wantAddrs := []string{"172.19.0.1/30", "fdfe:dcba:9876::1/126"}
+	gotAddrsAny, _ := tunInbound["address"].([]any)
+	var gotAddrs []string
+	for _, a := range gotAddrsAny {
+		if s, ok := a.(string); ok {
+			gotAddrs = append(gotAddrs, s)
+		}
+	}
+	if !slices.Equal(gotAddrs, wantAddrs) {
+		t.Errorf("expected mobile sing-box tun address %v, got %v", wantAddrs, tunInbound["address"])
+	}
+}
+
+func TestDeriveMobileFakeIPShiftAndCloudConfigValidation(t *testing.T) {
+	isolateCoreHome(t)
+
+	cloudSingBox := []byte(`{
+  "dns": {
+    "final": "proxy-dns",
+    "strategy": "prefer_ipv4",
+    "independent_cache": true,
+    "servers": [
+      {
+        "tag": "direct-dns",
+        "type": "https",
+        "server": "223.5.5.5",
+        "tls": {"enabled": true, "server_name": "dns.alidns.com"},
+        "detour": "DIRECT"
+      },
+      {"tag": "block-dns", "type": "hosts", "path": [], "predefined": {}},
+      {"tag": "fakeip-dns", "type": "fakeip", "inet4_range": "198.18.0.0/15", "inet6_range": "fc00::/18"}
+    ],
+    "rules": [
+      {"domain_suffix": [".lan", ".local", ".ts.net"], "server": "direct-dns"},
+      {"clash_mode": "direct", "server": "direct-dns"},
+      {"query_type": ["A", "AAAA"], "server": "fakeip-dns", "rewrite_ttl": 1}
+    ]
+  },
+  "outbounds": [
+    {"type": "direct", "tag": "DIRECT", "domain_resolver": "direct-dns"},
+    {"type": "trojan", "tag": "edge", "server": "127.0.0.1", "server_port": 443, "password": "fixture-only"}
+  ],
+  "route": {
+    "auto_detect_interface": true,
+    "default_domain_resolver": "direct-dns",
+    "final": "edge",
+    "rules": [
+      {"action": "sniff", "timeout": "500ms"},
+      {"protocol": "dns", "action": "hijack-dns"},
+      {"network": "icmp", "outbound": "DIRECT"},
+      {"ip_is_private": true, "outbound": "DIRECT"},
+      {"ip_cidr": ["198.18.0.0/15", "fc00::/18"], "outbound": "DIRECT"},
+      {"clash_mode": "direct", "outbound": "DIRECT"},
+      {"clash_mode": "global", "outbound": "edge"}
+    ]
+  }
+}`)
+
+	findFakeIPServer := func(raw map[string]any) map[string]any {
+		t.Helper()
+		dns, _ := raw["dns"].(map[string]any)
+		servers, _ := dns["servers"].([]any)
+		for _, item := range servers {
+			s, _ := item.(map[string]any)
+			if s["type"] == "fakeip" {
+				return s
+			}
+		}
+		t.Fatalf("missing fakeip dns server: %v", dns)
+		return nil
+	}
+
+	mobileSB, err := DeriveMobileRuntimeConfig(cloudSingBox, 45, RoutingRule, 19095, "secret")
+	if err != nil {
+		t.Fatalf("derive mobile cloud sing-box: %v", err)
+	}
+	mobileFakeIP := findFakeIPServer(decodeJSON(t, mobileSB))
+	if mobileFakeIP["inet4_range"] != "198.19.128.0/17" || mobileFakeIP["inet6_range"] != "fc00:2000::/19" {
+		t.Fatalf("unexpected mobile fakeip ranges: %v", mobileFakeIP)
+	}
+	if err := Validate(mobileSB); err != nil {
+		t.Fatalf("mobile cloud sing-box failed validation: %v", err)
+	}
+
+	desktopSB, err := DeriveRuntimeConfig(cloudSingBox, ModeTun, RoutingRule, 17895, false, 19096, "secret")
+	if err != nil {
+		t.Fatalf("derive desktop cloud sing-box: %v", err)
+	}
+	desktopFakeIP := findFakeIPServer(decodeJSON(t, desktopSB))
+	if desktopFakeIP["inet4_range"] != "198.18.0.0/15" || desktopFakeIP["inet6_range"] != "fc00::/18" {
+		t.Fatalf("desktop fakeip ranges must stay unchanged: %v", desktopFakeIP)
+	}
+	if err := Validate(desktopSB); err != nil {
+		t.Fatalf("desktop cloud sing-box failed validation: %v", err)
+	}
+
+	clashWithIPv6FakeIP := []byte(`mixed-port: 17896
+ipv6: true
+dns:
+  enable: true
+  ipv6: true
+  enhanced-mode: fake-ip
+  fake-ip-range: 198.18.0.1/16
+  fake-ip-range6: fc00::/18
+  nameserver:
+    - https://223.5.5.5/dns-query
+    - https://1.12.12.12/dns-query
+proxies:
+  - name: edge
+    type: trojan
+    server: 127.0.0.1
+    port: 443
+    password: fixture-only
+rules:
+  - MATCH,edge
+`)
+	mobileClash, err := DeriveMobileRuntimeConfig(clashWithIPv6FakeIP, 46, RoutingRule, 19097, "secret")
+	if err != nil {
+		t.Fatalf("derive mobile clash: %v", err)
+	}
+	rawMobileClash := decodeYAML(t, mobileClash)
+	dnsMap, _ := rawMobileClash["dns"].(map[string]any)
+	if dnsMap["fake-ip-range"] != "198.19.0.1/16" || dnsMap["fake-ip-range6"] != "fc00:2000::/19" {
+		t.Fatalf("unexpected mobile clash fakeip ranges: %v", dnsMap)
+	}
+	if err := Validate(mobileClash); err != nil {
+		t.Fatalf("mobile clash config failed validation: %v", err)
 	}
 }
 

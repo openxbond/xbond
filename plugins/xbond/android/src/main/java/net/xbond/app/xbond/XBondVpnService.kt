@@ -273,14 +273,18 @@ class XBondVpnService : VpnService() {
             .setMtu(1500)
             .addAddress("172.19.0.1", 30)
             // mihomo binds its in-tunnel DNS server on the first address of
-            // the fake-ip segment (198.18.0.1/30, derived from
-            // dns.fake-ip-range) and its IPv6 counterpart (fdfe:dcba:9876::1);
-            // both must exist on the interface or the TUN listener fails and
-            // the core silently runs mixed-only.
-            .addAddress("198.18.0.1", 30)
+            // the fake-ip segment (198.19.0.1/30, derived from mobile's shifted
+            // dns.fake-ip-range so 198.18.0.0/16 stays out of the local routing
+            // table when behind a router using 198.18.x.x Fake-IP) and its IPv6
+            // counterpart (fdfe:dcba:9876::1); both must exist on the interface
+            // or the TUN listener fails and the core silently runs mixed-only.
+            // Add the IPv6 default route alongside IPv4 so Android routes IPv6
+            // into tun0 instead of blackholing it in the per-UID table.
+            .addAddress("198.19.0.1", 30)
             .addAddress("fdfe:dcba:9876::1", 126)
             .addDnsServer("172.19.0.2")
             .addRoute("0.0.0.0", 0)
+            .addRoute("::", 0)
         applySplitTunnel(builder)
         return builder.establish()
     }
