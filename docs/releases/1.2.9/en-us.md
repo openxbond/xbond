@@ -1,0 +1,3 @@
+- Fixed internet access failing when XBond is enabled on both your phone and your router.
+- Fixed IPv6 connectivity on Android.
+- No changes on other platforms.
