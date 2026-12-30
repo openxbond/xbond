@@ -283,6 +283,60 @@ func DeriveMobileRuntimeConfig(
 }
 
 // ---------------------------------------------------------------------------
+// Mobile Fake-IP shifting
+//
+// Upstream routers running XBond/sing-box/mihomo default to 198.18.0.0/16 and
+// fc00::/19. Shifting mobile Fake-IP ranges avoids cross-layer collisions and
+// keeps 198.18.0.0/16 out of the phone's local routing table.
+const (
+	mobileClashFakeIPRange4   = "198.19.0.1/16"
+	mobileSingBoxFakeIPRange4 = "198.19.128.0/17"
+	mobileFakeIPRange6        = "fc00:2000::/19"
+)
+
+func shiftMobileClashFakeIP(raw map[string]any) {
+	dns, _ := raw["dns"].(map[string]any)
+	if dns == nil {
+		return
+	}
+	if dns["enhanced-mode"] == "fake-ip" {
+		dns["fake-ip-range"] = mobileClashFakeIPRange4
+	}
+	if r6, _ := dns["fake-ip-range6"].(string); r6 == "fc00::/18" || r6 == "fc00::/19" {
+		dns["fake-ip-range6"] = mobileFakeIPRange6
+	}
+}
+
+func shiftMobileSingBoxFakeIP(raw map[string]any) {
+	dns, _ := raw["dns"].(map[string]any)
+	if dns == nil {
+		return
+	}
+	if servers, ok := dns["servers"].([]any); ok {
+		for _, item := range servers {
+			server, ok := item.(map[string]any)
+			if !ok || server["type"] != "fakeip" {
+				continue
+			}
+			if r4, _ := server["inet4_range"].(string); r4 == "198.18.0.0/15" || r4 == "198.18.0.0/16" {
+				server["inet4_range"] = mobileSingBoxFakeIPRange4
+			}
+			if r6, _ := server["inet6_range"].(string); r6 == "fc00::/18" || r6 == "fc00::/19" {
+				server["inet6_range"] = mobileFakeIPRange6
+			}
+		}
+	}
+	if legacy, ok := dns["fakeip"].(map[string]any); ok {
+		if r4, _ := legacy["inet4_range"].(string); r4 == "198.18.0.0/15" || r4 == "198.18.0.0/16" {
+			legacy["inet4_range"] = mobileSingBoxFakeIPRange4
+		}
+		if r6, _ := legacy["inet6_range"].(string); r6 == "fc00::/18" || r6 == "fc00::/19" {
+			legacy["inet6_range"] = mobileFakeIPRange6
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------
 // mihomo (Clash YAML)
 
 func deriveClashRuntime(
@@ -358,6 +412,7 @@ func deriveClashMobile(
 		"dns-hijack": []any{"any:53"},
 	}
 	ensureDNSForTun(raw)
+	shiftMobileClashFakeIP(raw)
 
 	derived, err := yaml.Marshal(raw)
 	if err != nil {
@@ -640,7 +695,7 @@ func deriveSingBoxMobile(
 		"tag":  "tun-in",
 		// Must mirror the platform VPN builder's addAddress: sing-box
 		// validates the interface address at start even in fd mode.
-		"address":      []any{"172.19.0.1/30"},
+		"address":      []any{"172.19.0.1/30", "fdfe:dcba:9876::1/126"},
 		"stack":        "gvisor",
 		"auto_route":   false,
 		"strict_route": false,
@@ -651,6 +706,7 @@ func deriveSingBoxMobile(
 	filteredInbounds = append([]any{tunInbound}, filteredInbounds...)
 	raw["inbounds"] = filteredInbounds
 	ensureSingBoxDNSForTun(raw)
+	shiftMobileSingBoxFakeIP(raw)
 
 	exp, _ := raw["experimental"].(map[string]any)
 	if exp == nil {
